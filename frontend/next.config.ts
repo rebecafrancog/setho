@@ -1,8 +1,8 @@
-import type { NextConfig } from "next";
+const nextConfig = {
+  typescript: {
+  
+  },
 
-const nextConfig: NextConfig = {
-  output: 'export',
 };
 
 export default nextConfig;
-

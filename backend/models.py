@@ -1,0 +1,312 @@
+from datetime import datetime
+
+from flask_sqlalchemy import SQLAlchemy
+from werkzeug.security import check_password_hash, generate_password_hash
+
+db = SQLAlchemy()
+
+# Imagens chegam do front como texto base64. No PostgreSQL, TEXT não tem
+# limite prático de tamanho (o limite de upload é controlado na API).
+ImageText = db.Text
+
+# Dinheiro com 2 casas decimais exatas. Float causa erros de arredondamento
+# (ex.: 0.1 + 0.2 = 0.30000000000000004), inaceitável para valores em reais.
+Money = db.Numeric(12, 2)
+
+
+def money(value) -> float:
+    """Converte Decimal do banco em número para o JSON da API."""
+    return float(value) if value is not None else 0.0
+
+
+class User(db.Model):
+    __tablename__ = "users"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(120), nullable=False)
+    email = db.Column(db.String(120), unique=True, nullable=False)
+    password_hash = db.Column(db.String(255), nullable=False)
+    role = db.Column(db.String(20), nullable=False, default="user")
+    city = db.Column(db.String(100), nullable=False)
+    photo = db.Column(ImageText, nullable=True)
+    notifications_enabled = db.Column(db.Boolean, default=True)
+    # Incrementado ao trocar a senha ou excluir a conta: todo JWT emitido
+    # antes disso deixa de valer (o número vai dentro do token).
+    token_version = db.Column(db.Integer, nullable=False, default=0, server_default="0")
+
+    def set_password(self, password):
+        self.password_hash = generate_password_hash(password)
+
+    def check_password(self, password):
+        return check_password_hash(self.password_hash, password)
+
+    def to_dict(self):
+        data = {
+            "id": self.id,
+            "name": self.name,
+            "email": self.email,
+            "role": self.role,
+            "city": self.city,
+            "photo": self.photo,
+            "notifications": self.notifications_enabled,
+        }
+        org = Organization.query.filter_by(user_id=self.id).first()
+        if org:
+            data["org"] = org.id
+        return data
+
+
+class Organization(db.Model):
+    __tablename__ = "organizations"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), unique=True, nullable=False)
+    name = db.Column(db.String(150), nullable=False)
+    city = db.Column(db.String(100), nullable=False)
+    district = db.Column(db.String(100), nullable=True)
+    category = db.Column(db.String(50), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    mission = db.Column(db.Text, nullable=True)
+    history = db.Column(db.Text, nullable=True)
+    image_url = db.Column(ImageText, nullable=True, default="/setho.jpeg")
+    cover = db.Column(ImageText, nullable=True)
+    cnpj = db.Column(db.String(20), nullable=True)
+    phone = db.Column(db.String(30), nullable=True)
+    address = db.Column(db.String(255), nullable=True)
+    state = db.Column(db.String(50), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    # Preenchido quando a conta da ONG é excluída: a ONG some do catálogo, mas
+    # o histórico de quem doou continua consistente.
+    deactivated_at = db.Column(db.DateTime, nullable=True)
+
+    needs = db.relationship("Need", backref="organization", cascade="all, delete-orphan", lazy=True)
+    projects = db.relationship("Project", backref="organization", cascade="all, delete-orphan", lazy=True)
+    opportunities = db.relationship(
+        "Opportunity", backref="organization", cascade="all, delete-orphan", lazy=True
+    )
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "user_id": self.user_id,
+            "name": self.name,
+            "city": self.city,
+            "district": self.district,
+            "category": self.category,
+            "description": self.description,
+            "mission": self.mission,
+            "history": self.history,
+            "image": self.image_url,
+            "cover": self.cover,
+            "cnpj": self.cnpj,
+            "phone": self.phone,
+            "address": self.address,
+            "state": self.state,
+        }
+
+
+class Need(db.Model):
+    __tablename__ = "needs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    org_id = db.Column(db.Integer, db.ForeignKey("organizations.id"), nullable=False)
+    title = db.Column(db.String(150), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    goal = db.Column(Money, nullable=False)
+    raised = db.Column(Money, nullable=False, default=0, server_default="0")
+    deadline = db.Column(db.String(20), nullable=True)
+    category = db.Column(db.String(50), nullable=False)
+    status = db.Column(db.String(20), default="Ativo")
+    image_url = db.Column(ImageText, nullable=True, default="/setho.jpeg")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "org": self.org_id,
+            "org_id": self.org_id,
+            "title": self.title,
+            "description": self.description,
+            "goal": money(self.goal),
+            "raised": money(self.raised),
+            "deadline": self.deadline,
+            "category": self.category,
+            "status": self.status,
+            "image": self.image_url,
+        }
+
+
+class Project(db.Model):
+    __tablename__ = "projects"
+
+    id = db.Column(db.Integer, primary_key=True)
+    org_id = db.Column(db.Integer, db.ForeignKey("organizations.id"), nullable=False)
+    title = db.Column(db.String(150), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    objective = db.Column(db.Text, nullable=True)
+    audience = db.Column(db.String(150), nullable=True)
+    goal = db.Column(Money, nullable=False)
+    raised = db.Column(Money, nullable=False, default=0, server_default="0")
+    deadline = db.Column(db.String(20), nullable=True)
+    status = db.Column(db.String(20), default="Ativo")
+    image_url = db.Column(ImageText, nullable=True, default="/setho.jpeg")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "org": self.org_id,
+            "org_id": self.org_id,
+            "title": self.title,
+            "description": self.description,
+            "objective": self.objective,
+            "audience": self.audience,
+            "goal": money(self.goal),
+            "raised": money(self.raised),
+            "deadline": self.deadline,
+            "status": self.status,
+            "image": self.image_url,
+        }
+
+
+class Opportunity(db.Model):
+    __tablename__ = "opportunities"
+
+    id = db.Column(db.Integer, primary_key=True)
+    org_id = db.Column(db.Integer, db.ForeignKey("organizations.id"), nullable=False)
+    title = db.Column(db.String(150), nullable=False)
+    description = db.Column(db.Text, nullable=False)
+    category = db.Column(db.String(50), nullable=False)
+    date = db.Column(db.String(20), nullable=False)
+    time = db.Column(db.String(10), nullable=False)
+    location = db.Column(db.String(200), nullable=False)
+    slots = db.Column(db.Integer, nullable=False)
+    requirements = db.Column(db.Text, nullable=True)
+    status = db.Column(db.String(20), default="Ativo")
+
+    registrations = db.relationship(
+        "Registration", backref="opportunity", cascade="all, delete-orphan", lazy=True
+    )
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "org": self.org_id,
+            "org_id": self.org_id,
+            "title": self.title,
+            "description": self.description,
+            "category": self.category,
+            "date": self.date,
+            "time": self.time,
+            "location": self.location,
+            "slots": self.slots,
+            "requirements": self.requirements,
+            "status": self.status,
+            "available_slots": self.slots - len(self.registrations),
+        }
+
+
+class Registration(db.Model):
+    __tablename__ = "registrations"
+    __table_args__ = (
+        db.UniqueConstraint("user_id", "opportunity_id", name="uq_user_opportunity"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    opportunity_id = db.Column(db.Integer, db.ForeignKey("opportunities.id"), nullable=False)
+    status = db.Column(db.String(20), default="Inscrito")
+    registered_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    user = db.relationship("User")
+
+    def to_dict(self):
+        date_text = self.registered_at.strftime("%d/%m/%Y") if self.registered_at else None
+        return {
+            "id": self.id,
+            "user": self.user_id,
+            "name": self.user.name if self.user else "",
+            "opportunity": self.opportunity_id,
+            "org": self.opportunity.org_id if self.opportunity else None,
+            "date": date_text,
+            "status": self.status,
+        }
+
+
+class Donation(db.Model):
+    __tablename__ = "donations"
+
+    id = db.Column(db.Integer, primary_key=True)
+    org_id = db.Column(db.Integer, db.ForeignKey("organizations.id"), nullable=False)
+    # Fica NULL quando quem doou exclui a conta: a doação continua contando
+    # para a ONG, mas sem identificar a pessoa (anonimização, LGPD).
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    amount = db.Column(Money, nullable=False)
+    target_id = db.Column(db.Integer, nullable=True)
+    target_kind = db.Column(db.String(20), nullable=True)
+    target_title = db.Column(db.String(150), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "org": self.org_id,
+            "user": self.user_id,
+            "amount": money(self.amount),
+            "target": self.target_id,
+            "targetTitle": self.target_title,
+            "date": self.created_at.strftime("%d/%m/%Y") if self.created_at else None,
+        }
+
+
+class Notification(db.Model):
+    __tablename__ = "notifications"
+
+    id = db.Column(db.Integer, primary_key=True)
+    text = db.Column(db.String(255), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=True)
+    org_id = db.Column(db.Integer, db.ForeignKey("organizations.id"), nullable=True)
+    read = db.Column(db.Boolean, default=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "text": self.text,
+            "read": self.read,
+            "date": self.created_at.strftime("%d/%m/%Y") if self.created_at else None,
+            "user_id": self.user_id,
+            "org_id": self.org_id,
+        }
+
+
+class Favorite(db.Model):
+    __tablename__ = "favorites"
+    __table_args__ = (db.UniqueConstraint("user_id", "org_id", name="uq_user_favorite_org"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    org_id = db.Column(db.Integer, db.ForeignKey("organizations.id"), nullable=False)
+
+
+class PasswordResetToken(db.Model):
+    """Pedido de recuperação de senha.
+
+    Guardamos só o hash SHA-256 do código enviado por e-mail: quem tiver
+    acesso ao banco não consegue usar o link. Cada código vale uma vez e expira.
+    """
+
+    __tablename__ = "password_reset_tokens"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash = db.Column(db.String(64), unique=True, nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    used_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+
+def add_notification(text, user_id=None, org_id=None):
+    if user_id:
+        user = db.session.get(User, user_id)
+        if user and user.notifications_enabled is False:
+            return
+    db.session.add(Notification(text=text, user_id=user_id, org_id=org_id))
