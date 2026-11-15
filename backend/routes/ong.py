@@ -8,7 +8,7 @@ from flask_jwt_extended import jwt_required
 
 from authz import current_identity, require_ong
 from models import Organization, Opportunity, User, add_notification, db
-from validacao import cep, data_futura, uf, vagas, whatsapp
+from validacao import cep, chave_pix, data_futura, uf, vagas, whatsapp
 
 ong_bp = Blueprint("ong", __name__, url_prefix="/api/ong")
 
@@ -46,6 +46,7 @@ def setup_ong_profile():
         address=data.get("address"),
         state=uf(data["state"]),
         cep=cep(data["cep"]),
+        pix_key=chave_pix(data.get("pixKey")),
     )
     db.session.add(org)
     db.session.commit()
@@ -86,6 +87,8 @@ def update_ong_profile():
         org.phone = whatsapp(data["phone"])
     if "image" in data:
         org.image_url = data["image"]
+    if "pixKey" in data:
+        org.pix_key = chave_pix(data["pixKey"])
     db.session.commit()
     return jsonify({"message": "Informações atualizadas", "org": org.to_dict()}), 200
 

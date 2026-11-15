@@ -775,6 +775,16 @@
     margin: 18px auto
 }
 
+/* Espaço do QR Code do Pix real enquanto a imagem é gerada. */
+.pix-card>.pix-qr-loading {
+    width: 220px;
+    max-width: 100%;
+    aspect-ratio: 1;
+    margin: 18px auto;
+    border-radius: 8px;
+    background: #eef3e5
+}
+
 .pix-card .pix-code {
     font-size: 10px;
     overflow-wrap: anywhere;

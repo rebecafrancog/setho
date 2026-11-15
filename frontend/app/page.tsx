@@ -39,6 +39,8 @@ import type {
   SethoDatabase,
 } from "./models/setho";
 import { errorMessage } from "./utils/errors";
+import { pixCopiaECola, tipoDaChavePix, erroNaChavePix } from "./utils/pix";
+import { PixQrCode } from "./components/pix/pix-qr-code";
 import type { OngSignup } from "./services/repository";
 import { accountHome, allowedAccountRoute } from "./auth";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -787,11 +789,28 @@ export default function App() {
         >
           Continuar
         </button>
-        <p className="note">Doação simulada. Nenhuma cobrança será feita.</p>
+        <p className="note">
+          {org.pixKey
+            ? "Você vai pagar com Pix direto para a conta da ONG."
+            : "Doação simulada. Nenhuma cobrança será feita."}
+        </p>
       </>
     );
   } else if (page === "pix") {
     const paymentOrg = db.orgs.find((o) => o.id === checkout?.org);
+    // Com chave Pix cadastrada, a ONG recebe um Pix de verdade, direto na
+    // conta dela. Sem chave, continua o Pix de demonstração.
+    const realPix =
+      checkout && paymentOrg?.pixKey
+        ? pixCopiaECola({
+            chave: paymentOrg.pixKey,
+            nome: paymentOrg.name,
+            cidade: paymentOrg.city,
+            valor: checkout.amount,
+            identificador: "SETHO" + checkout.id,
+          })
+        : "";
+    const pixCode = realPix || donationCode;
     body =
       checkout && paymentOrg && checkout.user === user?.id ? (
         <>
@@ -802,19 +821,35 @@ export default function App() {
               <small>Valor da doação</small>
               <b>{money(checkout.amount)}</b>
             </div>
-            <img
-              className="pix-qr"
-              src="/demo-qr.svg"
-              alt="QR Code de demonstração, sem valor de pagamento"
-            />
-            <span className="pix-caption">Pix demonstrativo</span>
-            <code>{donationCode}</code>
+            {realPix ? (
+              <PixQrCode
+                codigo={realPix}
+                alt={"QR Code Pix para doar a " + paymentOrg.name}
+              />
+            ) : (
+              <img
+                className="pix-qr"
+                src="/demo-qr.svg"
+                alt="QR Code de demonstração, sem valor de pagamento"
+              />
+            )}
+            <span className="pix-caption">
+              {realPix
+                ? "Pix copia e cola · chave " +
+                  tipoDaChavePix(paymentOrg.pixKey!)
+                : "Pix demonstrativo"}
+            </span>
+            <code>{pixCode}</code>
             <button
               className="primary"
               onClick={async () => {
                 try {
-                  await navigator.clipboard.writeText(donationCode);
-                  toast.success("Código de demonstração copiado");
+                  await navigator.clipboard.writeText(pixCode);
+                  toast.success(
+                    realPix
+                      ? "Código Pix copiado. Cole no app do seu banco."
+                      : "Código de demonstração copiado",
+                  );
                 } catch {
                   toast.error(
                     "Não foi possível copiar. Selecione o código acima.",
@@ -823,13 +858,23 @@ export default function App() {
               }}
             >
               <Copy size={16} />
-              Copiar código Pix (mock)
+              {realPix ? "Copiar código Pix" : "Copiar código Pix (mock)"}
             </button>
-            <p className="note">
-              Este é um Pix de demonstração.
-              <br />
-              Não realize pagamentos reais.
-            </p>
+            {realPix ? (
+              <p className="note">
+                Abra o app do seu banco, escolha <b>Pix → Ler QR Code</b> ou{" "}
+                <b>Pix copia e cola</b> e confira se quem recebe é{" "}
+                <b>{paymentOrg.name}</b> antes de confirmar.
+                <br />O dinheiro vai direto para a conta da ONG: o SETHO não
+                recebe nem movimenta o valor.
+              </p>
+            ) : (
+              <p className="note">
+                Este é um Pix de demonstração.
+                <br />
+                Não realize pagamentos reais.
+              </p>
+            )}
           </div>
           <button
             className="primary"
@@ -860,8 +905,14 @@ export default function App() {
               go("sucesso/doacao");
             }}
           >
-            Simular pagamento
+            {realPix ? "Já fiz o Pix" : "Simular pagamento"}
           </button>
+          {realPix && (
+            <p className="note">
+              Clique depois de pagar no app do banco. A doação aparece no seu
+              histórico e no painel da ONG.
+            </p>
+          )}
         </>
       ) : (
         <>
@@ -948,7 +999,11 @@ export default function App() {
           {receiptOrg && <OrganizationIdentity org={receiptOrg} small />}
           <b className="receipt-amount">{money(completedDonation.amount)}</b>
           <p>{completedDonation.targetTitle || "Apoio à organização"}</p>
-          <small>Confirmada · Simulação</small>
+          <small>
+            {receiptOrg?.pixKey
+              ? "Registrada · Pix direto para a ONG"
+              : "Confirmada · Simulação"}
+          </small>
         </div>
         {link("ongs", "Voltar para ONGs")}
         {link("doacoes", "Ver minhas doações", "text-link")}
@@ -1125,6 +1180,7 @@ export default function App() {
         { key: "category", label: "Área de atuação", options: categories },
         field("institutionEmail", "E-mail institucional", "email"),
         field("phone", "WhatsApp para contato", "tel"),
+        field("pixKey", "Chave Pix para receber doações", "text", true),
       ],
       [
         field("cep", "CEP", "cep"),
@@ -1207,6 +1263,8 @@ export default function App() {
             const next = { ...draft, ...v };
             if (step === 1 && (next.cnpj ?? "").replace(/\D/g, "").length !== 14)
               throw Error("Informe um CNPJ com 14 dígitos.");
+            const pixError = step === 1 ? erroNaChavePix(next.pixKey ?? "") : "";
+            if (pixError) throw Error(pixError);
             setDraft(next);
             if (step < 4) {
               setStep(step + 1);
@@ -1695,6 +1753,7 @@ export default function App() {
           fields={[
             field("name", "Nome da ONG"),
             field("phone", "WhatsApp para contato", "tel"),
+            field("pixKey", "Chave Pix para receber doações", "text", true),
             field("cep", "CEP", "cep"),
             field("state", "Estado", "uf"),
             field("city", "Cidade"),
@@ -1709,6 +1768,8 @@ export default function App() {
             field("cover", "Capa", "file", true),
           ]}
           onSubmit={async (v) => {
+            const pixError = erroNaChavePix(v.pixKey ?? "");
+            if (pixError) throw Error(pixError);
             await repository.updateOng(v);
             await refresh();
             toast.success("Informações atualizadas");

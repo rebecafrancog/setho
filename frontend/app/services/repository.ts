@@ -89,6 +89,8 @@ export type OngSignup = {
   mission: string;
   mainNeeds: string;
   image?: string;
+  /** Opcional: sem chave, a ONG fica com o Pix de demonstração. */
+  pixKey?: string;
   responsible: string;
   email: string;
   password: string;
@@ -322,6 +324,7 @@ export const repository = {
         address: values.address,
         state: values.state,
         cep: values.cep,
+        pixKey: values.pixKey,
       }),
     });
     return mapUser({ ...payload.user, role: "ong" }, remember);
@@ -345,6 +348,7 @@ export const repository = {
         address: values.address,
         state: values.state,
         cep: values.cep,
+        pixKey: values.pixKey,
       }),
     });
   },

@@ -90,6 +90,9 @@ class Organization(db.Model):
     address = db.Column(db.String(255), nullable=True)
     state = db.Column(db.String(50), nullable=True)
     cep = db.Column(db.String(8), nullable=True)  # só números
+    # Chave Pix da ONG, já padronizada (validacao.chave_pix). As doações vão
+    # direto para a conta dela: o SETHO não recebe nem movimenta o dinheiro.
+    pix_key = db.Column(db.String(77), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     # Preenchido quando a conta da ONG é excluída: a ONG some do catálogo, mas
     # o histórico de quem doou continua consistente.
@@ -120,6 +123,7 @@ class Organization(db.Model):
             "address": self.address,
             "state": self.state,
             "cep": self.cep,
+            "pixKey": self.pix_key,
             # O selo é da conta dona da ONG (ver User.supporter).
             "supporter": bool(owner.supporter) if (owner := db.session.get(User, self.user_id)) else False,
         }

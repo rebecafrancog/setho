@@ -44,6 +44,11 @@ export interface Organization {
   address?: string;
   phone?: string;  // WhatsApp da ONG, só números
   cnpj?: string;
+  /**
+   * Chave Pix da ONG, já padronizada pelo backend. Com ela, a tela de doação
+   * gera um Pix de verdade que cai direto na conta da ONG.
+   */
+  pixKey?: string | null;
   /** Selo "Apoiador SETHO": a conta dona da ONG apoiou a manutenção da plataforma. */
   supporter?: boolean;
 }
