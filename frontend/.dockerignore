@@ -1,0 +1,16 @@
+# O que NÃO entra na imagem do frontend.
+
+# A imagem instala as próprias dependências (npm ci) e gera o próprio build
+node_modules/
+.next/
+out/
+
+# Configuração local: o endereço da API chega como argumento de build
+.env*
+
+# Arquivos gerados e de ferramentas
+*.tsbuildinfo
+next-env.d.ts
+.vinext/
+.wrangler/
+.sites-runtime/

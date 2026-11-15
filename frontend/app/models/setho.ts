@@ -1,0 +1,128 @@
+/**
+ * Modelos principais do domínio SETHO.
+ *
+ * Em um projeto acadêmico, os modelos documentam quais dados circulam entre
+ * interface, regras de negócio e persistência. Eles também ajudam o TypeScript
+ * a encontrar erros antes da execução.
+ */
+export type AccountRole = 'user' | 'ong';
+
+export interface Account {
+  id: string;
+  name: string;
+  email: string;
+  password: string;
+  city: string;
+  state?: string;  // sigla do estado, ex.: "PB"
+  cep?: string;    // só números
+  phone?: string;  // WhatsApp com DDD, só números
+  role: AccountRole;
+  org?: string;
+  photo?: string;
+  remember?: boolean;
+  notifications?: boolean;
+  /** Selo "Apoiador SETHO": a conta apoiou a manutenção da plataforma. */
+  supporter?: boolean;
+}
+
+export interface Organization {
+  id: string;
+  /** Conta dona da ONG. */
+  user_id?: string;
+  name: string;
+  city: string;
+  district: string;
+  category: string;
+  description: string;
+  mission: string;
+  history: string;
+  mainNeeds?: string;  // principais necessidades, um item por linha
+  image: string;
+  cover?: string;
+  state?: string;
+  cep?: string;
+  address?: string;
+  phone?: string;  // WhatsApp da ONG, só números
+  cnpj?: string;
+  /** Selo "Apoiador SETHO": a conta dona da ONG apoiou a manutenção da plataforma. */
+  supporter?: boolean;
+}
+
+export interface FundingItem {
+  id: string;
+  org: string;
+  title: string;
+  description: string;
+  goal: number;
+  raised: number;
+  deadline: string;
+  status: string;
+  image?: string;
+  category?: string;
+  objective?: string;
+  audience?: string;
+}
+
+export interface Opportunity {
+  id: string;
+  org: string;
+  title: string;
+  description: string;
+  category: string;
+  date: string;
+  time: string;
+  location: string;
+  slots: number;
+  requirements: string;
+  status: string;
+  image?: string;
+  /** Vagas ainda livres (calculadas pelo backend). */
+  available_slots?: number;
+}
+
+export interface Donation {
+  id: string;
+  org: string;
+  user: string;
+  amount: number;
+  date: string;
+  target?: string;
+  targetTitle?: string;
+}
+
+export interface Registration {
+  id: string;
+  user: string;
+  name: string;
+  /** WhatsApp do voluntário: só aparece para a ONG da vaga. */
+  phone?: string | null;
+  supporter?: boolean;
+  opportunity: string;
+  org: string;
+  date: string;
+  status: string;
+}
+
+/** Doação escolhida na tela "Doar", ainda esperando o Pix (sem data). */
+export type PendingDonation = Omit<Donation, 'date'>;
+
+export interface Notification {
+  id: string;
+  text: string;
+  owner: string;
+  read: boolean;
+  date: string;
+}
+
+export interface SethoDatabase {
+  orgs: Organization[];
+  needs: FundingItem[];
+  projects: FundingItem[];
+  opportunities: Opportunity[];
+  donations: Donation[];
+  registrations: Registration[];
+  accounts: Account[];
+  session: Account | null;
+  notifications: Notification[];
+  favorites: string[];
+}

@@ -1,0 +1,25 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "SETHO Backend (banco temporário em memória, sem Supabase)",
+			"detail": "Para testar sem internet. Os dados (contas de demonstração do seed) somem ao parar a task.",
+			"type": "shell",
+			"command": "${workspaceFolder}\\backend\\venv\\Scripts\\python.exe",
+			"args": [
+				"-c",
+				"from app import app; from models import db; import seed; ctx = app.app_context(); ctx.push(); db.create_all(); seed.popular(); ctx.pop(); app.run(host='127.0.0.1', port=5000, debug=False)"
+			],
+			"options": {
+				"cwd": "${workspaceFolder}\\backend",
+				"env": {
+					"DATABASE_URL": "sqlite://",
+					"JWT_SECRET_KEY": "chave-local-apenas-para-desenvolvimento-123456"
+				}
+			},
+			"isBackground": true,
+			"problemMatcher": [],
+			"group": "build"
+		}
+	]
+}

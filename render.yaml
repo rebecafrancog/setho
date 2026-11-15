@@ -1,0 +1,47 @@
+# Render Blueprint: configuração do backend do SETHO no Render (https://render.com).
+# No painel do Render: New > Blueprint > escolha este repositório.
+# O passo a passo completo está em DEPLOY.md.
+
+services:
+  - type: web
+    name: setho-api
+    # Usa o MESMO backend/Dockerfile do Docker local.
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    # O Render não tem servidor no Brasil; a Virgínia (EUA) é a região mais
+    # próxima do Supabase de São Paulo (sa-east-1).
+    region: virginia
+    plan: free
+    # O Render só considera o deploy pronto quando esta rota responde 200.
+    healthCheckPath: /health
+    # Só refaz o deploy quando algo da pasta backend mudar.
+    buildFilter:
+      paths:
+        - backend/**
+    envVars:
+      # "sync: false" = o Render pede o valor no painel (segredos nunca no git).
+      - key: DATABASE_URL          # Supabase > Connect > Session pooler
+        sync: false
+      - key: JWT_SECRET_KEY        # o Render gera um texto aleatório e seguro
+        generateValue: true
+      - key: CORS_ORIGINS          # endereço do site no Vercel, ex.: https://setho.vercel.app
+        sync: false
+      - key: TRUST_PROXY           # a API fica atrás do proxy do Render
+        value: "1"
+      - key: RUN_MIGRATIONS        # aplica as migrações a cada deploy
+        value: "1"
+      - key: GEMINI_API_KEY        # Assistente de IA
+        sync: false
+      # Na nuvem, o Brevo (API por HTTPS) costuma funcionar melhor que o SMTP
+      # do Gmail, que alguns provedores bloqueiam. Por isso ele vem primeiro.
+      - key: EMAIL_PROVEDORES
+        value: brevo,gmail
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_REMETENTE
+        sync: false
+      - key: GMAIL_USUARIO
+        sync: false
+      - key: GMAIL_SENHA_APP
+        sync: false

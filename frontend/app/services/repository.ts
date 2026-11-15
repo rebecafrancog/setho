@@ -1,0 +1,506 @@
+import type {
+  Account,
+  AccountRole,
+  Donation,
+  FundingItem,
+  Notification,
+  Opportunity,
+  Organization,
+  Registration,
+  SethoDatabase,
+} from "../models/setho";
+import { api, clearToken, getToken, replaceToken, setToken, sid } from "./api";
+
+// ------------------------------------------------------------------
+// Formato dos dados como chegam do Flask: os ids vêm como número e
+// alguns campos podem vir null. Os map*() abaixo convertem para os
+// modelos da tela (ids em texto, campos vazios como undefined).
+// ------------------------------------------------------------------
+type ApiId = string | number;
+
+type ApiUser = {
+  id: ApiId;
+  name: string;
+  email: string;
+  city: string;
+  state?: string | null;
+  cep?: string | null;
+  phone?: string | null;
+  role: AccountRole;
+  org?: ApiId | null;
+  photo?: string | null;
+  notifications?: boolean;
+  supporter?: boolean;
+};
+
+type ApiOrg = Omit<Organization, "id" | "user_id"> & {
+  id: ApiId;
+  user_id?: ApiId;
+};
+
+/** Necessidade, projeto ou oportunidade: o dono vem em "org" ou "org_id". */
+type ApiItem<T> = Omit<T, "id" | "org"> & {
+  id: ApiId;
+  org?: ApiId;
+  org_id?: ApiId;
+};
+
+type ApiDonation = Omit<Donation, "id" | "org" | "user" | "target"> & {
+  id: ApiId;
+  org: ApiId;
+  user: ApiId;
+  target?: ApiId | null;
+};
+
+type ApiRegistration = Omit<
+  Registration,
+  "id" | "user" | "opportunity" | "org"
+> & {
+  id: ApiId;
+  user: ApiId;
+  opportunity: ApiId;
+  org: ApiId | null;
+};
+
+type ApiNotification = {
+  id: ApiId;
+  text: string;
+  read: boolean;
+  date: string;
+  user_id?: ApiId | null;
+  org_id?: ApiId | null;
+};
+
+type AuthPayload = { access_token: string; user: ApiUser };
+
+/** Dados que o formulário de cadastro da ONG envia (as 4 etapas juntas). */
+export type OngSignup = {
+  name: string;
+  cnpj: string;
+  category: string;
+  phone: string;
+  cep: string;
+  state: string;
+  city: string;
+  district: string;
+  address: string;
+  history: string;
+  description: string;
+  mission: string;
+  mainNeeds: string;
+  image?: string;
+  responsible: string;
+  email: string;
+  password: string;
+};
+
+/** Campos do perfil público da ONG enviados em POST /api/ong/profile. */
+export type OngProfileInput = Omit<OngSignup, "responsible" | "email" | "password">;
+
+export type AiTask = "divulgar" | "revisar" | "melhorar";
+export type AiChannel = "instagram" | "whatsapp" | "site";
+export type AiTone = "acolhedor" | "animado" | "formal";
+/** Formato fixo devolvido pelo backend (structured output do LLM). */
+export type AiResult = {
+  texto: string;
+  alteracoes: { antes: string; depois: string; motivo: string }[];
+  dicas: string[];
+  modelo: string;
+  uso: { entrada: number; saida: number };
+};
+
+function mapUser(user: ApiUser, remember = true): Account {
+  return {
+    id: sid(user.id),
+    name: user.name,
+    email: user.email,
+    password: "",
+    city: user.city,
+    state: user.state || "",
+    cep: user.cep || "",
+    phone: user.phone || "",
+    role: user.role,
+    org: user.org != null ? sid(user.org) : undefined,
+    photo: user.photo ?? undefined,
+    remember,
+    notifications: user.notifications !== false,
+    supporter: user.supporter === true,
+  };
+}
+
+function mapOrg(org: ApiOrg): Organization {
+  return { ...org, id: sid(org.id), user_id: sid(org.user_id) };
+}
+
+function mapItem<T extends FundingItem | Opportunity>(item: ApiItem<T>): T {
+  // O TypeScript não consegue provar que "resto + id + org" volta a ser T
+  // quando T é genérico; os campos são exatamente os do modelo.
+  return {
+    ...item,
+    id: sid(item.id),
+    org: sid(item.org ?? item.org_id),
+  } as unknown as T;
+}
+
+function mapDonation(item: ApiDonation): Donation {
+  return {
+    ...item,
+    id: sid(item.id),
+    org: sid(item.org),
+    user: sid(item.user),
+    target: item.target != null ? sid(item.target) : undefined,
+  };
+}
+
+function mapRegistration(item: ApiRegistration): Registration {
+  return {
+    ...item,
+    id: sid(item.id),
+    user: sid(item.user),
+    opportunity: sid(item.opportunity),
+    org: sid(item.org),
+  };
+}
+
+function mapNotice(item: ApiNotification): Notification {
+  return {
+    id: sid(item.id),
+    text: item.text,
+    read: Boolean(item.read),
+    date: item.date,
+    owner: sid(item.user_id ?? item.org_id),
+  };
+}
+
+const empty: SethoDatabase = {
+  orgs: [],
+  needs: [],
+  projects: [],
+  opportunities: [],
+  donations: [],
+  registrations: [],
+  accounts: [],
+  session: null,
+  notifications: [],
+  favorites: [],
+};
+
+/**
+ * O repositório agora lê o banco via API. O save() antigo do localStorage
+ * saiu de cena: cada ação (doar, cadastrar, etc.) chama o endpoint certo.
+ */
+export const repository = {
+  async load(remember = true): Promise<SethoDatabase> {
+    try {
+      const [orgs, needs, projects, opportunities] = await Promise.all([
+        api<ApiOrg[]>("/api/orgs"),
+        api<ApiItem<FundingItem>[]>("/api/needs"),
+        api<ApiItem<FundingItem>[]>("/api/projects"),
+        api<ApiItem<Opportunity>[]>("/api/opportunities"),
+      ]);
+
+      const data: SethoDatabase = {
+        ...empty,
+        orgs: orgs.map(mapOrg),
+        needs: needs.map((n) => mapItem<FundingItem>(n)),
+        projects: projects.map((p) => mapItem<FundingItem>(p)),
+        opportunities: opportunities.map((o) => mapItem<Opportunity>(o)),
+      };
+
+      if (!getToken()) return data;
+
+      try {
+        const me = await api<ApiUser>("/auth/me");
+        data.session = mapUser(me, remember);
+        data.accounts = [data.session];
+        data.notifications = (await api<ApiNotification[]>("/api/me/notifications")).map(
+          mapNotice,
+        );
+
+        if (me.role === "user") {
+          data.donations = (await api<ApiDonation[]>("/api/donations/me")).map(
+            mapDonation,
+          );
+          data.registrations = (await api<ApiRegistration[]>("/api/me/registrations")).map(
+            mapRegistration,
+          );
+          const favorites = await api<ApiOrg[]>("/api/me/favorites");
+          data.favorites = favorites.map((org) => sid(org.id));
+        } else {
+          const own = await api<ApiOrg>("/api/ong/profile").catch(() => null);
+          if (own) {
+            const mapped = mapOrg(own);
+            if (!data.orgs.some((org) => org.id === mapped.id))
+              data.orgs.push(mapped);
+            data.session.org = mapped.id;
+          }
+          data.donations = (await api<ApiDonation[]>("/api/ong/donations")).map(
+            mapDonation,
+          );
+          data.registrations = (await api<ApiRegistration[]>("/api/ong/registrations")).map(
+            mapRegistration,
+          );
+        }
+      } catch {
+        clearToken();
+        data.session = null;
+      }
+
+      return data;
+    } catch {
+      return structuredClone(empty);
+    }
+  },
+
+  async login(email: string, password: string, remember = true) {
+    const payload = await api<AuthPayload>(
+      "/auth/login",
+      {
+        method: "POST",
+        body: JSON.stringify({ email, password }),
+      },
+    );
+    setToken(payload.access_token, remember);
+    return mapUser(payload.user, remember);
+  },
+
+  async registerUser(
+    values: {
+      name: string;
+      email: string;
+      password: string;
+      city: string;
+      state: string;
+      cep: string;
+      phone: string;
+    },
+    remember = true,
+  ) {
+    const payload = await api<AuthPayload>(
+      "/auth/register",
+      {
+        method: "POST",
+        body: JSON.stringify({ ...values, role: "user" }),
+      },
+    );
+    setToken(payload.access_token, remember);
+    return mapUser(payload.user, remember);
+  },
+
+  async registerOng(values: OngSignup, remember = true) {
+    const payload = await api<AuthPayload>(
+      "/auth/register",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          name: values.responsible,
+          email: values.email,
+          password: values.password,
+          city: values.city,
+          state: values.state,
+          cep: values.cep,
+          phone: values.phone,
+          role: "ong",
+        }),
+      },
+    );
+    setToken(payload.access_token, remember);
+    await api("/api/ong/profile", {
+      method: "POST",
+      body: JSON.stringify({
+        name: values.name,
+        city: values.city,
+        district: values.district,
+        category: values.category,
+        description: values.description,
+        mission: values.mission,
+        history: values.history,
+        mainNeeds: values.mainNeeds,
+        image: values.image || "/setho.jpeg",
+        cnpj: values.cnpj,
+        phone: values.phone,
+        address: values.address,
+        state: values.state,
+        cep: values.cep,
+      }),
+    });
+    return mapUser({ ...payload.user, role: "ong" }, remember);
+  },
+
+  async completeOngProfile(values: OngProfileInput) {
+    return api("/api/ong/profile", {
+      method: "POST",
+      body: JSON.stringify({
+        name: values.name,
+        city: values.city,
+        district: values.district,
+        category: values.category,
+        description: values.description,
+        mission: values.mission,
+        history: values.history,
+        mainNeeds: values.mainNeeds,
+        image: values.image || "/setho.jpeg",
+        cnpj: values.cnpj,
+        phone: values.phone,
+        address: values.address,
+        state: values.state,
+        cep: values.cep,
+      }),
+    });
+  },
+
+  logout() {
+    clearToken();
+  },
+
+  // ------------------------------------------------------------------
+  // Ações de escrita. Cada método chama UM endpoint do Flask.
+  // Depois de chamar, a tela executa load() de novo (refresh), assim o
+  // que aparece na tela é sempre o que está salvo no banco.
+  // ------------------------------------------------------------------
+
+  /** Usuário: registra uma doação (Pix simulado) em POST /api/donations. */
+  donate(donation: {
+    org: string;
+    amount: number;
+    target?: string;
+    targetKind?: "need" | "project";
+    targetTitle?: string;
+  }) {
+    return api("/api/donations", {
+      method: "POST",
+      body: JSON.stringify({
+        org_id: Number(donation.org),
+        amount: donation.amount,
+        target_id: donation.target ? Number(donation.target) : null,
+        target_kind: donation.targetKind,
+        target_title: donation.targetTitle,
+      }),
+    });
+  },
+
+  /** Usuário: inscreve-se em uma oportunidade de voluntariado. */
+  registerVolunteer(opportunityId: string) {
+    return api(`/api/opportunities/${opportunityId}/register`, {
+      method: "POST",
+    });
+  },
+
+  /** Usuário: favorita ou desfavorita uma ONG (POST adiciona, DELETE remove). */
+  toggleFavorite(orgId: string, isFavorite: boolean) {
+    return api(`/api/me/favorites/${orgId}`, {
+      method: isFavorite ? "DELETE" : "POST",
+    });
+  },
+
+  /** Qualquer conta: altera nome, e-mail, cidade, foto ou preferência de notificações. */
+  updateProfile(values: {
+    name?: string;
+    email?: string;
+    city?: string;
+    state?: string;
+    cep?: string;
+    phone?: string;
+    photo?: string;
+    notifications?: boolean;
+  }) {
+    return api("/auth/me", { method: "PUT", body: JSON.stringify(values) });
+  },
+
+  // Trocar a senha encerra as sessões nos outros aparelhos; o backend devolve
+  // um token novo para ESTE aparelho continuar logado.
+  async changePassword(password: string) {
+    const payload = await api<{ access_token: string }>("/auth/password", {
+      method: "PUT",
+      body: JSON.stringify({ password }),
+    });
+    replaceToken(payload.access_token);
+    return payload;
+  },
+
+  // Recuperação de senha: 1) pede o código por e-mail; 2) código + senha nova.
+  requestPasswordReset(email: string) {
+    return api<{ message: string }>("/auth/forgot", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+  },
+
+  resetPassword(email: string, code: string, password: string) {
+    return api<{ message: string }>("/auth/reset", {
+      method: "POST",
+      body: JSON.stringify({ email, code, password }),
+    });
+  },
+
+  markNotificationsRead() {
+    return api("/api/me/notifications/read", { method: "POST" });
+  },
+
+  /** ONG: atualiza os dados públicos da organização. */
+  updateOng(values: Partial<Organization>) {
+    return api("/api/ong/profile", {
+      method: "PUT",
+      body: JSON.stringify(values),
+    });
+  },
+
+  /**
+   * ONG: cria (sem id) ou edita (com id) uma necessidade, projeto ou oportunidade.
+   * O tipo vira parte da URL: /api/ong/needs, /api/ong/projects, /api/ong/opportunities.
+   */
+  saveItem(
+    type: "needs" | "projects" | "opportunities",
+    values: Partial<FundingItem> | Partial<Opportunity>,
+    id?: string,
+  ) {
+    return api(id ? `/api/ong/${type}/${id}` : `/api/ong/${type}`, {
+      method: id ? "PUT" : "POST",
+      body: JSON.stringify(values),
+    });
+  },
+
+  /** ONG: o servidor tem chave de IA configurada? */
+  aiStatus() {
+    return api<{ configurada: boolean }>("/api/ong/ia/status");
+  },
+
+  /** ONG: pede um texto ao Assistente de Escrita com IA (o LLM roda no backend). */
+  /** Ajuda da IA no cadastro da ONG (sem login): melhora ou corrige o texto de um campo. */
+  aiSignupHelp(request: {
+    tarefa: "melhorar" | "revisar";
+    campo: string;
+    texto: string;
+    contexto: {
+      nome?: string;
+      causa?: string;
+      cidade?: string;
+      estado?: string;
+    };
+  }) {
+    return api<AiResult>("/api/ong/ia/cadastro", {
+      method: "POST",
+      body: JSON.stringify(request),
+    });
+  },
+
+  aiWrite(request: {
+    tarefa: AiTask;
+    texto: string;
+    canal: AiChannel;
+    tom: AiTone;
+  }) {
+    return api<AiResult>("/api/ong/ia/escrever", {
+      method: "POST",
+      body: JSON.stringify(request),
+    });
+  },
+
+  /** ONG: muda o status de um voluntário (Inscrito, Concluído, Encerrado). */
+  updateRegistration(id: string, status: string) {
+    return api(`/api/ong/registrations/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ status }),
+    });
+  },
+};

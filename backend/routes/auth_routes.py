@@ -1,0 +1,323 @@
+"""Autenticação e dados da conta logada.
+
+GET/POST aqui respondem sem prefixo /api, como /auth/login, para manter
+o que já existia no app.py. O token JWT vai no header:
+Authorization: Bearer <access_token>
+"""
+
+import hashlib
+import hmac
+import re
+import secrets
+from datetime import datetime, timedelta
+
+from flask import Blueprint, jsonify, request
+from flask_jwt_extended import jwt_required
+from sqlalchemy import or_
+
+import limite_login
+from email_service import enviar_email
+from validacao import cep, uf, whatsapp
+from authz import current_user, make_token
+from models import Favorite, Notification, Organization, PasswordResetToken, User, db
+
+auth_bp = Blueprint("auth", __name__)
+
+# Validação feita AQUI, no backend: a do formulário pode ser pulada por quem
+# chama a API direto. Formato simples: algo@dominio.algo, sem espaços.
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+SENHA_MINIMA = 6
+
+
+def email_valido(email: str) -> bool:
+    return bool(EMAIL_RE.match(email)) and len(email) <= 120
+
+
+@auth_bp.route("/auth/register", methods=["POST"])
+def register():
+    data = request.get_json() or {}
+    required_fields = ["name", "email", "password", "city", "state", "cep", "phone", "role"]
+    if not all(field in data for field in required_fields):
+        return jsonify({"error": "Campos obrigatórios ausentes"}), 400
+
+    if data["role"] not in ["user", "ong"]:
+        return jsonify({"error": "Papel inválido. Escolha 'user' ou 'ong'"}), 400
+
+    email = str(data["email"]).strip().lower()
+    if not email_valido(email):
+        return jsonify({"error": "Informe um e-mail válido, como nome@exemplo.com"}), 400
+    if len(str(data["password"])) < SENHA_MINIMA:
+        return jsonify({"error": f"A senha precisa ter pelo menos {SENHA_MINIMA} caracteres"}), 400
+    if not str(data["name"]).strip() or not str(data["city"]).strip():
+        return jsonify({"error": "Preencha nome e cidade"}), 400
+    if User.query.filter_by(email=email).first():
+        return jsonify({"error": "E-mail já cadastrado"}), 409
+
+    user = User(
+        name=data["name"].strip(),
+        email=email,
+        role=data["role"],
+        city=data["city"].strip(),
+        # Validados em validacao.py; um valor errado vira resposta 400.
+        state=uf(data["state"]),
+        cep=cep(data["cep"]),
+        phone=whatsapp(data["phone"]),
+    )
+    user.set_password(data["password"])
+    db.session.add(user)
+    db.session.commit()
+
+    return jsonify({
+        "message": "Conta criada com sucesso",
+        "access_token": make_token(user),
+        "user": user.to_dict(),
+    }), 201
+
+
+@auth_bp.route("/auth/login", methods=["POST"])
+def login():
+    data = request.get_json() or {}
+    email = str(data.get("email", "")).strip().lower()
+    password = str(data.get("password", ""))
+    ip = request.remote_addr or "?"
+
+    espera = limite_login.segundos_bloqueado(email, ip)
+    if espera:
+        minutos = (espera + 59) // 60
+        return jsonify({"error": f"Muitas tentativas de login. Tente de novo em {minutos} min."}), 429
+
+    user = User.query.filter_by(email=email).first()
+    if not user or not user.check_password(password):
+        limite_login.registrar_falha(email, ip)
+        return jsonify({"error": "E-mail ou senha incorretos."}), 401
+
+    limite_login.limpar(email, ip)
+    return jsonify({"access_token": make_token(user), "user": user.to_dict()}), 200
+
+
+@auth_bp.route("/auth/me", methods=["GET"])
+@jwt_required()
+def get_current_user():
+    user = current_user()
+    if not user:
+        return jsonify({"error": "Usuário não encontrado"}), 404
+    return jsonify(user.to_dict()), 200
+
+
+@auth_bp.route("/auth/me", methods=["PUT"])
+@jwt_required()
+def update_current_user():
+    user = current_user()
+    if not user:
+        return jsonify({"error": "Usuário não encontrado"}), 404
+
+    data = request.get_json() or {}
+    if "email" in data:
+        email = str(data["email"]).strip().lower()
+        if not email_valido(email):
+            return jsonify({"error": "Informe um e-mail válido, como nome@exemplo.com"}), 400
+        taken = User.query.filter(User.email == email, User.id != user.id).first()
+        if taken:
+            return jsonify({"error": "Este e-mail já está em uso."}), 409
+        user.email = email
+    if "name" in data:
+        user.name = data["name"].strip()
+    if "city" in data:
+        user.city = data["city"].strip()
+    if "state" in data:
+        user.state = uf(data["state"])
+    if "cep" in data:
+        user.cep = cep(data["cep"])
+    if "phone" in data:
+        user.phone = whatsapp(data["phone"])
+    if "photo" in data:
+        user.photo = data["photo"]
+    if "notifications" in data:
+        user.notifications_enabled = bool(data["notifications"])
+
+    db.session.commit()
+    return jsonify(user.to_dict()), 200
+
+
+@auth_bp.route("/auth/password", methods=["PUT"])
+@jwt_required()
+def change_password():
+    user = current_user()
+    if not user:
+        return jsonify({"error": "Usuário não encontrado"}), 404
+    password = (request.get_json() or {}).get("password", "")
+    if len(password) < SENHA_MINIMA:
+        return jsonify({"error": f"A senha precisa ter pelo menos {SENHA_MINIMA} caracteres"}), 400
+    user.set_password(password)
+    # Desconecta os outros aparelhos: tokens antigos param de valer. Quem
+    # trocou a senha recebe um token novo para continuar logado aqui.
+    user.token_version = (user.token_version or 0) + 1
+    db.session.commit()
+    return jsonify({"message": "Senha atualizada", "access_token": make_token(user)}), 200
+
+
+# ---------- Recuperação de senha por código enviado por e-mail ----------
+
+CODIGO_VALIDADE = timedelta(minutes=15)
+CODIGO_MAX_ERROS = 5
+CODIGO_INTERVALO = timedelta(seconds=60)  # evita encher a caixa de alguém de e-mails
+MENSAGEM_ENVIADO = (
+    "Se houver uma conta com este e-mail, enviamos um código de 6 dígitos. "
+    "Confira também a caixa de spam."
+)
+
+
+def _hash_codigo(user_id: int, codigo: str) -> str:
+    """O banco guarda só o hash. O id entra junto para dois usuários com o
+    mesmo código não gerarem o mesmo hash (a coluna é única)."""
+    return hashlib.sha256(f"{user_id}:{codigo}".encode()).hexdigest()
+
+
+def _codigo_ativo(user_id: int):
+    agora = datetime.utcnow()
+    return (PasswordResetToken.query
+            .filter(PasswordResetToken.user_id == user_id,
+                    PasswordResetToken.used_at.is_(None),
+                    PasswordResetToken.expires_at > agora)
+            .order_by(PasswordResetToken.created_at.desc())
+            .first())
+
+
+@auth_bp.route("/auth/forgot", methods=["POST"])
+def forgot_password():
+    email = str((request.get_json() or {}).get("email", "")).strip().lower()
+    if not email_valido(email):
+        return jsonify({"error": "Informe um e-mail válido, como nome@exemplo.com"}), 400
+
+    user = User.query.filter_by(email=email).first()
+    # A resposta é SEMPRE a mesma, exista a conta ou não: assim ninguém usa
+    # esta tela para descobrir quais e-mails têm conta no SETHO.
+    if not user:
+        return jsonify({"message": MENSAGEM_ENVIADO}), 200
+
+    agora = datetime.utcnow()
+    anterior = _codigo_ativo(user.id)
+    if anterior and agora - anterior.created_at < CODIGO_INTERVALO:
+        return jsonify({"message": MENSAGEM_ENVIADO}), 200
+
+    # Um código novo anula os anteriores.
+    PasswordResetToken.query.filter_by(user_id=user.id, used_at=None).update({"used_at": agora})
+
+    codigo = f"{secrets.randbelow(1_000_000):06d}"  # secrets: aleatório seguro, não previsível
+    db.session.add(PasswordResetToken(
+        user_id=user.id,
+        token_hash=_hash_codigo(user.id, codigo),
+        expires_at=agora + CODIGO_VALIDADE,
+        created_at=agora,
+    ))
+    db.session.commit()
+
+    minutos = int(CODIGO_VALIDADE.total_seconds() // 60)
+    texto = (
+        f"Olá, {user.name}!\n\n"
+        f"Seu código para criar uma nova senha no SETHO é: {codigo}\n\n"
+        f"Ele vale por {minutos} minutos e só pode ser usado uma vez.\n"
+        "Se não foi você que pediu, ignore este e-mail: sua senha continua a mesma."
+    )
+    html = (
+        f"<p>Olá, {user.name}!</p>"
+        f"<p>Seu código para criar uma nova senha no SETHO é:</p>"
+        f"<p style='font-size:28px;font-weight:bold;letter-spacing:6px;color:#11553b'>{codigo}</p>"
+        f"<p>Ele vale por {minutos} minutos e só pode ser usado uma vez.</p>"
+        "<p>Se não foi você que pediu, ignore este e-mail: sua senha continua a mesma.</p>"
+    )
+    enviar_email(user.email, "Seu código de recuperação de senha - SETHO", texto, html)
+    return jsonify({"message": MENSAGEM_ENVIADO}), 200
+
+
+@auth_bp.route("/auth/reset", methods=["POST"])
+def reset_password():
+    data = request.get_json() or {}
+    email = str(data.get("email", "")).strip().lower()
+    codigo = str(data.get("code", "")).strip()
+    password = str(data.get("password", ""))
+    invalido = jsonify({"error": "Código inválido ou expirado. Peça um novo código."}), 400
+
+    if len(password) < SENHA_MINIMA:
+        return jsonify({"error": f"A senha precisa ter pelo menos {SENHA_MINIMA} caracteres"}), 400
+
+    user = User.query.filter_by(email=email).first()
+    token = _codigo_ativo(user.id) if user else None
+    if not token:
+        return invalido
+
+    # compare_digest compara em tempo constante (não "vaza" quantos
+    # caracteres acertaram pelo tempo de resposta).
+    if not hmac.compare_digest(token.token_hash, _hash_codigo(user.id, codigo)):
+        token.attempts = (token.attempts or 0) + 1
+        if token.attempts >= CODIGO_MAX_ERROS:
+            token.used_at = datetime.utcnow()  # erros demais: código anulado
+        db.session.commit()
+        return invalido
+
+    token.used_at = datetime.utcnow()  # cada código vale uma vez
+    user.set_password(password)
+    user.token_version = (user.token_version or 0) + 1  # desconecta os outros aparelhos
+    db.session.commit()
+    limite_login.limpar(email, request.remote_addr or "?")  # libera o login, se estava bloqueado
+    return jsonify({"message": "Senha alterada. Entre com a nova senha."}), 200
+
+
+@auth_bp.route("/api/me/notifications", methods=["GET"])
+@jwt_required()
+def list_notifications():
+    user = current_user()
+    org = Organization.query.filter_by(user_id=user.id).first()
+    query = Notification.query.filter(
+        or_(Notification.user_id == user.id, Notification.org_id == (org.id if org else -1))
+    ).order_by(Notification.created_at.desc())
+    return jsonify([item.to_dict() for item in query.all()]), 200
+
+
+@auth_bp.route("/api/me/notifications/read", methods=["POST"])
+@jwt_required()
+def mark_notifications_read():
+    user = current_user()
+    org = Organization.query.filter_by(user_id=user.id).first()
+    query = Notification.query.filter(
+        or_(Notification.user_id == user.id, Notification.org_id == (org.id if org else -1))
+    )
+    for item in query.all():
+        item.read = True
+    db.session.commit()
+    return jsonify({"message": "Notificações marcadas como lidas"}), 200
+
+
+@auth_bp.route("/api/me/favorites", methods=["GET"])
+@jwt_required()
+def list_favorites():
+    user = current_user()
+    favorites = Favorite.query.filter_by(user_id=user.id).all()
+    orgs = [db.session.get(Organization, item.org_id) for item in favorites]
+    return jsonify([org.to_dict() for org in orgs if org]), 200
+
+
+@auth_bp.route("/api/me/favorites/<int:org_id>", methods=["POST"])
+@jwt_required()
+def add_favorite(org_id):
+    user = current_user()
+    org = db.session.get(Organization, org_id)
+    if not org:
+        return jsonify({"error": "ONG não encontrada"}), 404
+    existing = Favorite.query.filter_by(user_id=user.id, org_id=org_id).first()
+    if existing:
+        return jsonify({"message": "ONG já estava nos favoritos", "org": org.to_dict()}), 200
+    db.session.add(Favorite(user_id=user.id, org_id=org_id))
+    db.session.commit()
+    return jsonify({"message": "ONG favoritada", "org": org.to_dict()}), 201
+
+
+@auth_bp.route("/api/me/favorites/<int:org_id>", methods=["DELETE"])
+@jwt_required()
+def remove_favorite(org_id):
+    user = current_user()
+    favorite = Favorite.query.filter_by(user_id=user.id, org_id=org_id).first()
+    if favorite:
+        db.session.delete(favorite)
+        db.session.commit()
+    return jsonify({"message": "ONG removida dos favoritos"}), 200
