@@ -40,8 +40,9 @@ USER setho
 EXPOSE 5000
 
 # 9. O Docker pergunta a cada 10 s se a API está viva (rota /health).
+#    Usa a mesma porta do servidor: PORT (Render) ou 5000 (Docker local).
 HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=5 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=4)"
+  CMD sh -c 'python -c "import sys, urllib.request; urllib.request.urlopen(sys.argv[1], timeout=4)" "http://127.0.0.1:${PORT:-5000}/health"'
 
 # 10. O que roda quando o contêiner liga.
 ENTRYPOINT ["./docker-entrypoint.sh"]

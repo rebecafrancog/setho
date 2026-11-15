@@ -23,5 +23,8 @@ fi
 #      do processo; com vários processos, cada um teria a sua contagem.
 #    - "exec": o gunicorn assume o lugar deste script e recebe direto o
 #      sinal de desligar do Docker (para com elegância em "docker compose down").
-echo "[setho] Iniciando a API na porta 5000..."
-exec gunicorn --bind 0.0.0.0:5000 --workers 1 --threads 8 --timeout 60 --access-logfile - app:app
+#    - PORT: hospedagens como o Render escolhem a porta e avisam por esta
+#      variável; sem ela (Docker local), usa 5000.
+PORT="${PORT:-5000}"
+echo "[setho] Iniciando a API na porta $PORT..."
+exec gunicorn --bind "0.0.0.0:$PORT" --workers 1 --threads 8 --timeout 60 --access-logfile - app:app

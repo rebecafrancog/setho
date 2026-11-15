@@ -56,7 +56,7 @@ O frontend conversa com o backend e, para o CEP, com o ViaCEP (API pública, sem
 | Banco de dados | PostgreSQL no Supabase (SQLite em memória nos testes e na demonstração) | [`backend/migrations/`](backend/migrations/) |
 | IA | Gemini (`gemini-3.5-flash-lite`) via SDK `google-genai` | [`backend/ia_service.py`](backend/ia_service.py) |
 | E-mail | Gmail (SMTP) e Brevo (API) | [`backend/email_service.py`](backend/email_service.py) |
-| Testes | pytest (87 testes) | [`backend/tests/`](backend/tests/) |
+| Testes | pytest (91 testes) | [`backend/tests/`](backend/tests/) |
 
 ## Inteligência Artificial
 
@@ -154,6 +154,10 @@ Nesse modo, nenhum dado de demonstração é criado. Para aplicar as migrações
 | [`docker-compose.yml`](docker-compose.yml) | Liga os dois contêineres: portas, variáveis, volume de dados e ordem de inicialização |
 | [`docker-compose.supabase.yml`](docker-compose.supabase.yml) | Complemento que troca o banco de demonstração pelo Supabase |
 
+### 5. Publicar na internet (Vercel + Render)
+
+O site vai para o **Vercel** e a API para o **Render**, que usa o mesmo `backend/Dockerfile`. Os dois publicam sozinhos a cada `git push`. O passo a passo está em [**DEPLOY.md**](DEPLOY.md), e a configuração do Render está em [`render.yaml`](render.yaml).
+
 ### Contas de demonstração
 
 Senha de todas: `123456`.
@@ -170,6 +174,8 @@ Senha de todas: `123456`.
 | --- | --- | --- |
 | `DATABASE_URL` | Endereço do PostgreSQL (Supabase → Connect → Session pooler) | Sim |
 | `JWT_SECRET_KEY` | Assina os tokens de login (texto longo e aleatório) | Sim |
+| `CORS_ORIGINS` | Sites que podem chamar a API (em produção, o endereço do Vercel) | Em produção |
+| `TRUST_PROXY` | `1` quando a API roda atrás de um proxy, como no Render | Em produção |
 | `GEMINI_API_KEY` | Assistente de IA ([aistudio.google.com/apikey](https://aistudio.google.com/apikey)) | Para a IA |
 | `EMAIL_PROVEDORES` | Ordem dos provedores de e-mail, ex.: `gmail,brevo` | Não |
 | `GMAIL_USUARIO`, `GMAIL_SENHA_APP` | Envio pelo Gmail (senha de app, não a senha normal) | Para e-mail |
@@ -184,7 +190,7 @@ cd backend
 .\venv\Scripts\python.exe -m pytest
 ```
 
-São 87 testes, que rodam num banco temporário, sem tocar no Supabase, sem enviar e-mails e sem chamar a IA (essas partes são substituídas por *mocks*):
+São 91 testes, que rodam num banco temporário, sem tocar no Supabase, sem enviar e-mails e sem chamar a IA (essas partes são substituídas por *mocks*):
 
 | Arquivo | O que verifica |
 | --- | --- |
@@ -196,6 +202,7 @@ São 87 testes, que rodam num banco temporário, sem tocar no Supabase, sem envi
 | `test_ia_cadastro.py` | Ajuda da IA no cadastro: formato de cada campo, validação e limite de uso |
 | `test_apoiador.py` | Selo Apoiador SETHO |
 | `test_config.py` | Configuração do banco |
+| `test_producao.py` | CORS e IP real atrás do proxy (Render) |
 
 ## Segurança
 

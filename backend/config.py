@@ -58,3 +58,24 @@ def engine_options(uri: str) -> dict:
 JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
 if not JWT_SECRET_KEY:
     raise RuntimeError("JWT_SECRET_KEY não está definida. Adicione-a em backend/.env")
+
+
+def origens_cors() -> list[str] | str:
+    """Quais sites podem chamar a API pelo navegador (CORS).
+
+    CORS_ORIGINS no .env, separados por vírgula. Ex. em produção:
+        CORS_ORIGINS=https://setho.vercel.app
+    Vazio = qualquer site (só para desenvolvimento local).
+    """
+    lista = [o.strip().rstrip("/") for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+    return lista or "*"
+
+
+def confiar_no_proxy() -> bool:
+    """TRUST_PROXY=1 quando a API roda atrás de um proxy (ex.: Render).
+
+    O proxy informa o IP real de quem fez o pedido no cabeçalho
+    X-Forwarded-For. Só ligue com um proxy de verdade na frente: sem ele,
+    qualquer pessoa poderia inventar esse cabeçalho e fingir outro IP.
+    """
+    return os.getenv("TRUST_PROXY") == "1"

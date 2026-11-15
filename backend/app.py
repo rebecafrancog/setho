@@ -7,9 +7,10 @@ from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from flask_migrate import Migrate
 from sqlalchemy import text
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from authz import token_revogado
-from config import JWT_SECRET_KEY, database_uri, engine_options
+from config import JWT_SECRET_KEY, confiar_no_proxy, database_uri, engine_options, origens_cors
 from models import Organization, User, db
 from validacao import DadoInvalido
 from routes.auth_routes import auth_bp
@@ -22,6 +23,11 @@ from routes.projeto_routes import project_bp
 from routes.volunteer import volunteer_bp
 
 app = Flask(__name__)
+if confiar_no_proxy():
+    # Atrás do proxy do Render, request.remote_addr seria sempre o IP do
+    # proxy. ProxyFix lê o IP real no X-Forwarded-For: assim os limites por IP
+    # (login e IA no cadastro) valem para cada pessoa, não para todos juntos.
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 app.config["SQLALCHEMY_DATABASE_URI"] = database_uri()
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = engine_options(app.config["SQLALCHEMY_DATABASE_URI"])
@@ -44,7 +50,8 @@ jwt.token_in_blocklist_loader(token_revogado)
 def sessao_encerrada(_jwt_header, _jwt_payload):
     return jsonify({"error": "Sua sessão foi encerrada. Entre novamente."}), 401
 
-CORS(app)
+# CORS: em produção só o site do frontend pode chamar a API (CORS_ORIGINS).
+CORS(app, origins=origens_cors())
 
 app.register_blueprint(auth_bp)
 app.register_blueprint(feed_bp)
