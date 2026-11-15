@@ -81,6 +81,8 @@ class Organization(db.Model):
     description = db.Column(db.Text, nullable=False)
     mission = db.Column(db.Text, nullable=True)
     history = db.Column(db.Text, nullable=True)
+    # "Principais necessidades": texto livre, normalmente um item por linha.
+    main_needs = db.Column(db.Text, nullable=True)
     image_url = db.Column(ImageText, nullable=True, default="/setho.jpeg")
     cover = db.Column(ImageText, nullable=True)
     cnpj = db.Column(db.String(20), nullable=True)
@@ -110,6 +112,7 @@ class Organization(db.Model):
             "description": self.description,
             "mission": self.mission,
             "history": self.history,
+            "mainNeeds": self.main_needs,
             "image": self.image_url,
             "cover": self.cover,
             "cnpj": self.cnpj,

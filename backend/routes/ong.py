@@ -38,6 +38,7 @@ def setup_ong_profile():
         description=data.get("description"),
         mission=data.get("mission"),
         history=data.get("history"),
+        main_needs=data.get("mainNeeds"),
         image_url=data.get("image") or "/setho.jpeg",
         cover=data.get("cover"),
         cnpj=data.get("cnpj"),
@@ -75,6 +76,8 @@ def update_ong_profile():
     for field in ["name", "city", "district", "category", "description", "mission", "history", "cover", "cnpj", "address"]:
         if field in data:
             setattr(org, field, data[field])
+    if "mainNeeds" in data:
+        org.main_needs = data["mainNeeds"]
     if "state" in data:
         org.state = uf(data["state"])
     if "cep" in data:

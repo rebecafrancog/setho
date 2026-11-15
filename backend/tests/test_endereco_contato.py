@@ -73,3 +73,24 @@ def test_whatsapp_do_voluntario_so_aparece_para_a_ong_da_vaga(client, usuario, o
     # E o telefone de usuários não aparece em nenhuma listagem pública.
     publico = str([client.get(r).get_json() for r in ("/api/orgs", "/api/opportunities", "/api/needs")])
     assert "83988880001" not in publico
+
+
+def test_principais_necessidades_sao_salvas_e_publicadas(client):
+    conta = {**NOVO, "email": "outra.ong@setho.com", "role": "ong"}
+    token = client.post("/auth/register", json=conta).get_json()["access_token"]
+    headers = {"Authorization": "Bearer " + token}
+    perfil = {"name": "ONG Necessidades", "city": "Recife", "category": "Outras", "description": "Ajuda.",
+              "state": "PE", "cep": "50030000", "phone": "81988880000",
+              "mainNeeds": "- Cestas básicas\n- Voluntários aos sábados"}
+    assert client.post("/api/ong/profile", headers=headers, json=perfil).status_code == 201
+    org = next(o for o in client.get("/api/orgs").get_json() if o["name"] == "ONG Necessidades")
+    assert org["mainNeeds"] == "- Cestas básicas\n- Voluntários aos sábados"
+
+
+def test_ong_edita_principais_necessidades(client, ong_a):
+    r = client.put("/api/ong/profile", headers=ong_a, json={"mainNeeds": "- Livros infantis"})
+    assert r.get_json()["org"]["mainNeeds"] == "- Livros infantis"
+
+
+def test_ongs_de_demonstracao_tem_principais_necessidades(client):
+    assert all(o["mainNeeds"] for o in client.get("/api/orgs").get_json())

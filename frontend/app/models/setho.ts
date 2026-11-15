@@ -34,6 +34,7 @@ export interface Organization {
   description: string;
   mission: string;
   history: string;
+  mainNeeds?: string;  // principais necessidades, um item por linha
   image: string;
   cover?: string;
   state?: string;

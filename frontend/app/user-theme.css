@@ -39,3 +39,7 @@
 .field-ai-result>p{margin:6px 0 8px;white-space:pre-line}
 .field-ai-result details{font-size:12.5px;margin-bottom:8px}
 .field-ai-result details ul,.field-ai-tips{margin:6px 0 8px;padding-left:18px;font-size:12.5px;color:#41594b}
+
+/* Página da ONG: principais necessidades */
+.main-needs{margin:6px 0 14px;padding-left:20px}
+.main-needs li{margin:3px 0}
