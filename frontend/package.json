@@ -1,9 +1,9 @@
 {
-  "name": "setho-projeto",
+  "name": "setho",
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=22.x"
+    "node": ">=24.20.0"
   },
   "scripts": {
     "dev": "next dev -p 5173",
