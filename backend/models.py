@@ -310,6 +310,8 @@ class PasswordResetToken(db.Model):
     expires_at = db.Column(db.DateTime, nullable=False)
     used_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    # Códigos errados digitados; ao chegar no limite o código é anulado.
+    attempts = db.Column(db.Integer, nullable=False, default=0, server_default="0")
 
 
 def add_notification(text, user_id=None, org_id=None):

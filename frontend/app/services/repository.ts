@@ -1,5 +1,5 @@
 import type {Account, SethoDatabase} from '../models/setho';
-import {api, clearToken, getToken, setToken, sid} from './api';
+import {api, clearToken, getToken, replaceToken, setToken, sid} from './api';
 
 export type AiTask = 'divulgar' | 'revisar' | 'melhorar';
 export type AiChannel = 'instagram' | 'whatsapp' | 'site';
@@ -249,8 +249,21 @@ export const repository = {
     return api('/auth/me', {method: 'PUT', body: JSON.stringify(values)});
   },
 
-  changePassword(password: string) {
-    return api('/auth/password', {method: 'PUT', body: JSON.stringify({password})});
+  // Trocar a senha encerra as sessões nos outros aparelhos; o backend devolve
+  // um token novo para ESTE aparelho continuar logado.
+  async changePassword(password: string) {
+    const payload = await api<{access_token: string}>('/auth/password', {method: 'PUT', body: JSON.stringify({password})});
+    replaceToken(payload.access_token);
+    return payload;
+  },
+
+  // Recuperação de senha: 1) pede o código por e-mail; 2) código + senha nova.
+  requestPasswordReset(email: string) {
+    return api<{message: string}>('/auth/forgot', {method: 'POST', body: JSON.stringify({email})});
+  },
+
+  resetPassword(email: string, code: string, password: string) {
+    return api<{message: string}>('/auth/reset', {method: 'POST', body: JSON.stringify({email, code, password})});
   },
 
   markNotificationsRead() {

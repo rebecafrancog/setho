@@ -5,11 +5,25 @@ from models import Organization, User, db
 
 
 def make_token(user: User) -> str:
-    """O JWT guarda o id como texto. Papel e nome vão em claims extras."""
+    """O JWT guarda o id como texto. Papel, nome e versão vão em claims extras.
+
+    "tv" (token version): quando a senha muda, user.token_version sobe e todo
+    token com a versão antiga passa a ser recusado (ver token_revogado()).
+    """
     return create_access_token(
         identity=str(user.id),
-        additional_claims={"role": user.role, "name": user.name},
+        additional_claims={"role": user.role, "name": user.name, "tv": user.token_version or 0},
     )
+
+
+def token_revogado(_jwt_header, jwt_payload) -> bool:
+    """Chamado pelo Flask-JWT-Extended em TODO pedido com token.
+
+    True = token recusado: a conta não existe mais, ou a senha mudou depois
+    que o token foi emitido (versão diferente).
+    """
+    user = db.session.get(User, int(jwt_payload["sub"]))
+    return user is None or jwt_payload.get("tv", 0) != (user.token_version or 0)
 
 
 def current_identity():

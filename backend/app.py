@@ -8,6 +8,7 @@ from flask_jwt_extended import JWTManager
 from flask_migrate import Migrate
 from sqlalchemy import text
 
+from authz import token_revogado
 from config import JWT_SECRET_KEY, database_uri, engine_options
 from models import Organization, User, db
 from validacao import DadoInvalido
@@ -34,7 +35,15 @@ app.config["MAX_CONTENT_LENGTH"] = 6 * 1024 * 1024
 db.init_app(app)
 # Criar/atualizar as tabelas: flask --app app db upgrade
 migrate = Migrate(app, db)
-JWTManager(app)
+jwt = JWTManager(app)
+# Tokens emitidos antes de uma troca de senha deixam de valer.
+jwt.token_in_blocklist_loader(token_revogado)
+
+
+@jwt.revoked_token_loader
+def sessao_encerrada(_jwt_header, _jwt_payload):
+    return jsonify({"error": "Sua sessão foi encerrada. Entre novamente."}), 401
+
 CORS(app)
 
 app.register_blueprint(auth_bp)

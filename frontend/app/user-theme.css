@@ -16,3 +16,7 @@
 .badge-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .supporter-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;background:#11553b;color:#fff;font-size:11px;font-weight:700;line-height:1.6;white-space:nowrap}
 .supporter-badge svg{flex:none}
+
+/* Recuperar acesso: aviso de código enviado */
+.recovery-sent{display:flex;gap:8px;align-items:flex-start;background:#eef3e5;color:#11553b;border-radius:10px;padding:10px 12px}
+.recovery-sent svg{flex:none;margin-top:2px}

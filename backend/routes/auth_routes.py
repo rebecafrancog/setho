@@ -5,15 +5,20 @@ o que já existia no app.py. O token JWT vai no header:
 Authorization: Bearer <access_token>
 """
 
+import hashlib
+import hmac
 import re
+import secrets
+from datetime import datetime, timedelta
 
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
 from sqlalchemy import or_
 
 import limite_login
+from email_service import enviar_email
 from authz import current_user, make_token
-from models import Favorite, Notification, Organization, User, db
+from models import Favorite, Notification, Organization, PasswordResetToken, User, db
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -133,8 +138,118 @@ def change_password():
     if len(password) < SENHA_MINIMA:
         return jsonify({"error": f"A senha precisa ter pelo menos {SENHA_MINIMA} caracteres"}), 400
     user.set_password(password)
+    # Desconecta os outros aparelhos: tokens antigos param de valer. Quem
+    # trocou a senha recebe um token novo para continuar logado aqui.
+    user.token_version = (user.token_version or 0) + 1
     db.session.commit()
-    return jsonify({"message": "Senha atualizada"}), 200
+    return jsonify({"message": "Senha atualizada", "access_token": make_token(user)}), 200
+
+
+# ---------- Recuperação de senha por código enviado por e-mail ----------
+
+CODIGO_VALIDADE = timedelta(minutes=15)
+CODIGO_MAX_ERROS = 5
+CODIGO_INTERVALO = timedelta(seconds=60)  # evita encher a caixa de alguém de e-mails
+MENSAGEM_ENVIADO = (
+    "Se houver uma conta com este e-mail, enviamos um código de 6 dígitos. "
+    "Confira também a caixa de spam."
+)
+
+
+def _hash_codigo(user_id: int, codigo: str) -> str:
+    """O banco guarda só o hash. O id entra junto para dois usuários com o
+    mesmo código não gerarem o mesmo hash (a coluna é única)."""
+    return hashlib.sha256(f"{user_id}:{codigo}".encode()).hexdigest()
+
+
+def _codigo_ativo(user_id: int):
+    agora = datetime.utcnow()
+    return (PasswordResetToken.query
+            .filter(PasswordResetToken.user_id == user_id,
+                    PasswordResetToken.used_at.is_(None),
+                    PasswordResetToken.expires_at > agora)
+            .order_by(PasswordResetToken.created_at.desc())
+            .first())
+
+
+@auth_bp.route("/auth/forgot", methods=["POST"])
+def forgot_password():
+    email = str((request.get_json() or {}).get("email", "")).strip().lower()
+    if not email_valido(email):
+        return jsonify({"error": "Informe um e-mail válido, como nome@exemplo.com"}), 400
+
+    user = User.query.filter_by(email=email).first()
+    # A resposta é SEMPRE a mesma, exista a conta ou não: assim ninguém usa
+    # esta tela para descobrir quais e-mails têm conta no SETHO.
+    if not user:
+        return jsonify({"message": MENSAGEM_ENVIADO}), 200
+
+    agora = datetime.utcnow()
+    anterior = _codigo_ativo(user.id)
+    if anterior and agora - anterior.created_at < CODIGO_INTERVALO:
+        return jsonify({"message": MENSAGEM_ENVIADO}), 200
+
+    # Um código novo anula os anteriores.
+    PasswordResetToken.query.filter_by(user_id=user.id, used_at=None).update({"used_at": agora})
+
+    codigo = f"{secrets.randbelow(1_000_000):06d}"  # secrets: aleatório seguro, não previsível
+    db.session.add(PasswordResetToken(
+        user_id=user.id,
+        token_hash=_hash_codigo(user.id, codigo),
+        expires_at=agora + CODIGO_VALIDADE,
+        created_at=agora,
+    ))
+    db.session.commit()
+
+    minutos = int(CODIGO_VALIDADE.total_seconds() // 60)
+    texto = (
+        f"Olá, {user.name}!\n\n"
+        f"Seu código para criar uma nova senha no SETHO é: {codigo}\n\n"
+        f"Ele vale por {minutos} minutos e só pode ser usado uma vez.\n"
+        "Se não foi você que pediu, ignore este e-mail: sua senha continua a mesma."
+    )
+    html = (
+        f"<p>Olá, {user.name}!</p>"
+        f"<p>Seu código para criar uma nova senha no SETHO é:</p>"
+        f"<p style='font-size:28px;font-weight:bold;letter-spacing:6px;color:#11553b'>{codigo}</p>"
+        f"<p>Ele vale por {minutos} minutos e só pode ser usado uma vez.</p>"
+        "<p>Se não foi você que pediu, ignore este e-mail: sua senha continua a mesma.</p>"
+    )
+    enviar_email(user.email, "Seu código de recuperação de senha - SETHO", texto, html)
+    return jsonify({"message": MENSAGEM_ENVIADO}), 200
+
+
+@auth_bp.route("/auth/reset", methods=["POST"])
+def reset_password():
+    data = request.get_json() or {}
+    email = str(data.get("email", "")).strip().lower()
+    codigo = str(data.get("code", "")).strip()
+    password = str(data.get("password", ""))
+    invalido = jsonify({"error": "Código inválido ou expirado. Peça um novo código."}), 400
+
+    if len(password) < SENHA_MINIMA:
+        return jsonify({"error": f"A senha precisa ter pelo menos {SENHA_MINIMA} caracteres"}), 400
+
+    user = User.query.filter_by(email=email).first()
+    token = _codigo_ativo(user.id) if user else None
+    if not token:
+        return invalido
+
+    # compare_digest compara em tempo constante (não "vaza" quantos
+    # caracteres acertaram pelo tempo de resposta).
+    if not hmac.compare_digest(token.token_hash, _hash_codigo(user.id, codigo)):
+        token.attempts = (token.attempts or 0) + 1
+        if token.attempts >= CODIGO_MAX_ERROS:
+            token.used_at = datetime.utcnow()  # erros demais: código anulado
+        db.session.commit()
+        return invalido
+
+    token.used_at = datetime.utcnow()  # cada código vale uma vez
+    user.set_password(password)
+    user.token_version = (user.token_version or 0) + 1  # desconecta os outros aparelhos
+    db.session.commit()
+    limite_login.limpar(email, request.remote_addr or "?")  # libera o login, se estava bloqueado
+    return jsonify({"message": "Senha alterada. Entre com a nova senha."}), 200
 
 
 @auth_bp.route("/api/me/notifications", methods=["GET"])

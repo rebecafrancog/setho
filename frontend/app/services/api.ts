@@ -22,6 +22,11 @@ export function setToken(token: string, remember = true) {
   else sessionStorage.setItem(TOKEN_SESSION_KEY, token);
 }
 
+/** Troca o token salvo mantendo onde ele estava ("lembrar de mim" ou só esta sessão). */
+export function replaceToken(token: string) {
+  setToken(token, localStorage.getItem(TOKEN_KEY) !== null);
+}
+
 export function clearToken() {
   localStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(TOKEN_SESSION_KEY);

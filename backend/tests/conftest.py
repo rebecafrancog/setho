@@ -16,6 +16,8 @@ os.environ["JWT_SECRET_KEY"] = "chave-apenas-para-testes-automatizados-123456"
 # Vazia (e não removida): o load_dotenv() do config.py não sobrescreve variáveis
 # já definidas. Assim os testes NUNCA usam a chave real do backend/.env.
 os.environ["GEMINI_API_KEY"] = ""
+# Mesmo motivo: nenhum teste envia e-mail de verdade (cai no "plano B", o terminal).
+os.environ["EMAIL_PROVEDORES"] = ""
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pytest  # noqa: E402
