@@ -6,7 +6,7 @@
 # ferramentas de desenvolvimento: fica bem menor.
 
 # ---------- Estágio 1: instalar as dependências ----------
-FROM node:22-alpine AS deps
+FROM node:24-alpine AS deps
 WORKDIR /app
 # Primeiro só os arquivos de dependências (aproveita o cache das camadas).
 COPY package.json package-lock.json .npmrc ./
@@ -14,7 +14,7 @@ COPY package.json package-lock.json .npmrc ./
 RUN npm ci
 
 # ---------- Estágio 2: gerar o build de produção ----------
-FROM node:22-alpine AS build
+FROM node:24-alpine AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -28,7 +28,7 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
 RUN npm run build
 
 # ---------- Estágio 3: a imagem final, que roda o site ----------
-FROM node:22-alpine AS runner
+FROM node:24-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

@@ -77,7 +77,7 @@ Técnicas usadas:
 
 ## Como rodar
 
-**Pré-requisitos:** Python 3.11 ou mais novo, e Node.js 22.13 ou mais novo.
+**Pré-requisitos:** Python 3.11 ou mais novo, e Node.js 24.20 ou mais novo.
 
 ### 1. Instalar (só na primeira vez)
 
