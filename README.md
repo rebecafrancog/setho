@@ -16,18 +16,21 @@ O SETHO reúne os dois lados num só lugar e dá às ONGs uma ferramenta de IA p
 
 **Para quem quer ajudar (conta de usuário)**
 - Buscar ONGs por cidade, bairro e causa, e favoritar as preferidas.
+- Falar com a ONG pelo **WhatsApp** direto da página dela.
 - Ver necessidades e projetos com meta e barra de progresso, e doar (Pix **demonstrativo**, sem cobrança real).
 - Encontrar vagas de voluntariado e se inscrever.
 - Acompanhar as próprias doações, voluntariados e notificações.
 
 **Para ONGs (conta de ONG)**
-- Cadastro da ONG em 4 etapas e edição do perfil (logo, capa, missão, história).
+- Cadastro da ONG em 4 etapas, com **ajuda da IA** para escrever história, descrição, missão e principais necessidades.
+- Edição do perfil (logo, capa, missão, história, principais necessidades).
 - Publicar e editar necessidades, projetos e vagas.
-- Ver doações recebidas e voluntários inscritos, e atualizar o status de cada inscrição.
+- Ver doações recebidas e voluntários inscritos (com o WhatsApp de cada um), e atualizar o status de cada inscrição.
 - **Assistente de Escrita com IA:** cria posts para Instagram, WhatsApp ou site, revisa textos e reescreve descrições.
 
 **Para todos**
 - Cadastro, login, edição de perfil e troca de senha.
+- **Endereço pelo CEP**: ao digitar o CEP, estado, cidade, bairro e endereço são preenchidos pelo [ViaCEP](https://viacep.com.br).
 - **Recuperação de senha** por código enviado por e-mail.
 - Selo **Apoiador SETHO** para quem apoia a manutenção da plataforma ([apoia.se/setho](https://apoia.se/setho)).
 - Layout responsivo para celular e computador.
@@ -41,9 +44,10 @@ flowchart LR
     B -- SQLAlchemy --> D[("PostgreSQL<br/>Supabase")]
     B -- google-genai --> G["IA: Gemini<br/>(Google)"]
     B -- "SMTP / API" --> E["E-mail<br/>Gmail · Brevo"]
+    F -. "consulta de CEP" .-> V["ViaCEP<br/>(API pública)"]
 ```
 
-O frontend **só conversa com o backend**. É o backend que acessa o banco, a IA e o envio de e-mail. Assim as senhas e chaves ficam apenas no servidor, nunca no navegador.
+O frontend conversa com o backend e, para o CEP, com o ViaCEP (API pública, sem chave). É o backend que acessa o banco, a IA e o envio de e-mail. Assim as senhas e chaves ficam apenas no servidor, nunca no navegador.
 
 | Camada | Tecnologias | Pasta |
 | --- | --- | --- |
@@ -52,7 +56,7 @@ O frontend **só conversa com o backend**. É o backend que acessa o banco, a IA
 | Banco de dados | PostgreSQL no Supabase (SQLite em memória nos testes e na demonstração) | [`backend/migrations/`](backend/migrations/) |
 | IA | Gemini (`gemini-3.5-flash-lite`) via SDK `google-genai` | [`backend/ia_service.py`](backend/ia_service.py) |
 | E-mail | Gmail (SMTP) e Brevo (API) | [`backend/email_service.py`](backend/email_service.py) |
-| Testes | pytest (60 testes) | [`backend/tests/`](backend/tests/) |
+| Testes | pytest (87 testes) | [`backend/tests/`](backend/tests/) |
 
 ## Inteligência Artificial
 
@@ -60,15 +64,16 @@ O frontend **só conversa com o backend**. É o backend que acessa o banco, a IA
 | --- | --- |
 | Qual recurso? | Um modelo de linguagem (LLM): Gemini, do Google |
 | Qual problema? | ONGs pequenas não têm quem escreva sua comunicação; textos com erros ou pouco atrativos atraem menos doadores e voluntários |
-| O que a IA faz? | **Divulgar** (cria post para Instagram, WhatsApp ou site), **revisar** (corrige e explica cada correção) e **melhorar** (reescreve com mais clareza) |
-| Como é integrada? | Rota `POST /api/ong/ia/escrever` no Flask → `ia_service.py` monta o pedido e chama o Gemini → a resposta volta para a tela do assistente |
+| O que a IA faz? | No **painel da ONG**: **divulgar** (cria post para Instagram, WhatsApp ou site), **revisar** (corrige e explica cada correção) e **melhorar** (reescreve com mais clareza). No **cadastro da ONG**: melhora ou corrige história, descrição, missão e necessidades, cada uma no seu formato |
+| Como é integrada? | Rotas `POST /api/ong/ia/escrever` (ONG logada) e `POST /api/ong/ia/cadastro` (sem login, limitada a 10 pedidos por hora) → `ia_service.py` monta o pedido e chama o Gemini → a resposta volta para a tela |
 | Resultado | Texto pronto para copiar, lista de alterações (antes, depois e motivo) e até 3 dicas de divulgação |
 
 Técnicas usadas:
 1. **Prompt de sistema** com regras fixas: não inventar números, datas ou depoimentos; português do Brasil; tratar as pessoas atendidas com dignidade.
 2. **Contexto com dados reais**: nome, cidade, causa e missão da ONG vêm do banco, então o texto sai personalizado e verdadeiro.
 3. **Saída estruturada**: a IA é obrigada a responder num formato JSON fixo (`texto`, `alteracoes`, `dicas`).
-4. **Proteções**: limite de 4.000 caracteres, mensagens amigáveis para falhas e chave da IA guardada só no servidor.
+4. **Proteções**: limite de tamanho do texto, limite de uso na rota sem login, mensagens amigáveis para falhas e chave da IA guardada só no servidor.
+5. **A pessoa decide**: a sugestão da IA só substitui o texto se a ONG clicar em "Usar este texto".
 
 ## Como rodar
 
@@ -144,7 +149,7 @@ cd backend
 .\venv\Scripts\python.exe -m pytest
 ```
 
-São 60 testes, que rodam num banco temporário, sem tocar no Supabase e sem enviar e-mails:
+São 87 testes, que rodam num banco temporário, sem tocar no Supabase, sem enviar e-mails e sem chamar a IA (essas partes são substituídas por *mocks*):
 
 | Arquivo | O que verifica |
 | --- | --- |
@@ -152,6 +157,8 @@ São 60 testes, que rodam num banco temporário, sem tocar no Supabase e sem env
 | `test_seguranca.py` | Isolamento entre ONGs, permissões, limites de login e de tamanho |
 | `test_recuperacao.py` | Recuperação de senha, encerramento de sessões, provedores de e-mail |
 | `test_validacao.py` | Regras de negócio dos cadastros da ONG |
+| `test_endereco_contato.py` | Estado, CEP, WhatsApp e principais necessidades; privacidade do telefone |
+| `test_ia_cadastro.py` | Ajuda da IA no cadastro: formato de cada campo, validação e limite de uso |
 | `test_apoiador.py` | Selo Apoiador SETHO |
 | `test_config.py` | Configuração do banco |
 
@@ -161,7 +168,8 @@ São 60 testes, que rodam num banco temporário, sem tocar no Supabase e sem env
 - Login por **JWT**. Trocar ou redefinir a senha **encerra as sessões** nos outros aparelhos.
 - **Permissões por tipo de conta**: só ONGs acessam o painel e a IA, e cada ONG vê apenas os próprios dados.
 - **Limite de login**: 5 senhas erradas bloqueiam por 15 minutos.
-- **Validação no backend**: e-mail, senha, metas, datas, vagas e tamanho máximo de 6 MB por pedido.
+- **Validação no backend**: e-mail, senha, estado, CEP, WhatsApp, metas, datas, vagas e tamanho máximo de 6 MB por pedido.
+- **Privacidade**: o WhatsApp de um usuário só aparece para as ONGs das vagas em que ele se inscreveu.
 - Segredos no `.env`, fora do código e do GitHub.
 
 ## Estrutura de pastas
@@ -173,7 +181,7 @@ setho_project/
 │   ├── config.py            # lê e valida o .env
 │   ├── models.py            # tabelas do banco (SQLAlchemy)
 │   ├── authz.py             # token JWT e permissões
-│   ├── validacao.py         # regras de negócio
+│   ├── validacao.py         # regras de negócio (metas, datas, estado, CEP, WhatsApp)
 │   ├── limite_login.py      # bloqueio após tentativas erradas
 │   ├── ia_service.py        # integração com o Gemini
 │   ├── email_service.py     # envio de e-mail (Gmail e Brevo)
@@ -185,8 +193,9 @@ setho_project/
     └── app/
         ├── page.tsx         # telas e navegação
         ├── services/        # api.ts (chamadas HTTP) e repository.ts (ações)
-        ├── components/      # layout, assistente de IA, recuperação de senha
-        └── models/          # tipos TypeScript dos dados
+        ├── components/      # layout, assistente de IA (painel e cadastro), recuperação de senha
+        ├── models/          # tipos TypeScript dos dados
+        └── utils/           # formatação, estados do Brasil, CEP e WhatsApp
 ```
 
 ## Limitações e próximos passos
