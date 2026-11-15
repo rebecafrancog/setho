@@ -44,7 +44,7 @@ Os dois serviços publicam **sozinhos a cada `git push`** no branch `main`.
 ## 2. Site no Vercel
 
 1. Crie uma conta em https://vercel.com entrando **com o GitHub**.
-2. Clique em **Add New** → **Project** e importe o repositório `setho_projeto`.
+2. Clique em **Add New** → **Project** e importe o repositório `setho`.
 3. Antes de publicar, ajuste:
    - **Root Directory**: clique em **Edit** e escolha **`frontend`**. Essa configuração é a mais importante: o site está nessa pasta.
    - **Environment Variables**: acrescente
