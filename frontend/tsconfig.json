@@ -41,14 +41,6 @@
   ],
   "exclude": [
     "node_modules",
-    "out",
-    "examples",
-    "build",
-    "db",
-    "drizzle",
-    "scripts",
-    "vite.config.ts",
-    "drizzle.config.ts",
-    "cloudflare-env.d.ts"
+    "out"
   ]
 }
