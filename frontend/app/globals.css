@@ -61,3 +61,7 @@
 
 
 
+
+/* Rodapé: aviso "Apoie o projeto" (fica abaixo do slogan, discreto) */
+.footer-support{margin:0;max-width:340px;font-size:10.5px;line-height:1.4;text-align:center;color:#607468;background:#faf9f0b8;padding:2px 6px;border-radius:6px}
+.footer-support a{color:#11553b;font-weight:600;text-decoration:underline}

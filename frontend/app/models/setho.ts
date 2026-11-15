@@ -18,6 +18,8 @@ export interface Account {
   photo?: string;
   remember?: boolean;
   notifications?: boolean;
+  /** Selo "Apoiador SETHO": a conta apoiou a manutenção da plataforma. */
+  supporter?: boolean;
 }
 
 export interface Organization {
@@ -31,6 +33,8 @@ export interface Organization {
   history: string;
   image: string;
   cover?: string;
+  /** Selo "Apoiador SETHO": a conta dona da ONG apoiou a manutenção da plataforma. */
+  supporter?: boolean;
 }
 
 export interface FundingItem {

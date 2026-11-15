@@ -33,6 +33,10 @@ class User(db.Model):
     # Incrementado ao trocar a senha ou excluir a conta: todo JWT emitido
     # antes disso deixa de valer (o número vai dentro do token).
     token_version = db.Column(db.Integer, nullable=False, default=0, server_default="0")
+    # Selo "Apoiador SETHO": a conta (usuário ou ONG) doou para a manutenção
+    # da plataforma (campanha no Apoia.se). Marcado só pela equipe, com o
+    # comando "flask --app app apoiador <email>"; ninguém altera pela API.
+    supporter = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -49,6 +53,7 @@ class User(db.Model):
             "city": self.city,
             "photo": self.photo,
             "notifications": self.notifications_enabled,
+            "supporter": bool(self.supporter),
         }
         org = Organization.query.filter_by(user_id=self.id).first()
         if org:
@@ -102,6 +107,8 @@ class Organization(db.Model):
             "phone": self.phone,
             "address": self.address,
             "state": self.state,
+            # O selo é da conta dona da ONG (ver User.supporter).
+            "supporter": bool(owner.supporter) if (owner := db.session.get(User, self.user_id)) else False,
         }
 
 
@@ -224,6 +231,7 @@ class Registration(db.Model):
             "id": self.id,
             "user": self.user_id,
             "name": self.user.name if self.user else "",
+            "supporter": bool(self.user.supporter) if self.user else False,
             "opportunity": self.opportunity_id,
             "org": self.opportunity.org_id if self.opportunity else None,
             "date": date_text,

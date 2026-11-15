@@ -10,6 +10,7 @@ cadastro já existir, ele é mantido e nada é duplicado.
 Contas criadas (senha 123456):
     usuario@setho.com  -> pessoa usuária (doa e se voluntaria)
     ong@setho.com      -> ONG "Instituto Raízes do Amanhã"
+    As duas contas acima têm o selo "Apoiador SETHO", para demonstração.
     + duas ONGs extras para o catálogo ficar mais rico
 """
 
@@ -19,6 +20,8 @@ from app import app
 from models import Need, Opportunity, Organization, Project, User, db
 
 SENHA_DEMO = "123456"
+# Contas de demonstração que exibem o selo "Apoiador SETHO".
+APOIADORES_DEMO = {"usuario@setho.com", "ong@setho.com"}
 
 
 def em_dias(n: int) -> str:
@@ -109,7 +112,7 @@ def obter_ou_criar_usuario(name, email, city, role):
     user = User.query.filter_by(email=email).first()
     if user:
         return user, False
-    user = User(name=name, email=email, city=city, role=role)
+    user = User(name=name, email=email, city=city, role=role, supporter=email in APOIADORES_DEMO)
     user.set_password(SENHA_DEMO)
     db.session.add(user)
     db.session.flush()  # gera o id sem fechar a transação

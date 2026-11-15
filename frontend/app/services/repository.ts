@@ -25,6 +25,7 @@ function mapUser(user: any, remember = true): Account {
     photo: user.photo,
     remember,
     notifications: user.notifications !== false,
+    supporter: user.supporter === true,
   };
 }
 

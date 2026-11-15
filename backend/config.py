@@ -1,10 +1,3 @@
-"""Configuração do backend lida do arquivo .env.
-
-Banco de dados: PostgreSQL hospedado no Supabase.
-Use a URI do "Session pooler" (botão Connect no painel do Supabase):
-    postgresql://postgres.<projeto>:<senha>@aws-0-<regiao>.pooler.supabase.com:5432/postgres
-"""
-
 import os
 
 from dotenv import load_dotenv
@@ -13,7 +6,6 @@ load_dotenv()
 
 
 def database_uri() -> str:
-    """Valida e normaliza a URL do banco para o SQLAlchemy + psycopg 3."""
     url = (os.getenv("DATABASE_URL") or "").strip()
     if not url:
         raise RuntimeError(

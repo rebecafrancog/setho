@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+import click
 from flask import Flask, jsonify
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
@@ -7,13 +8,13 @@ from flask_migrate import Migrate
 from sqlalchemy import text
 
 from config import JWT_SECRET_KEY, database_uri, engine_options
-from models import db
+from models import Organization, User, db
 from routes.auth_routes import auth_bp
 from routes.doacao_routes import donation_bp
 from routes.feed import feed_bp
 from routes.ia_routes import ia_bp
 from routes.ong import ong_bp
-from routes import ong_routes  # noqa: F401  anexa necessidades/projetos ao mesmo Blueprint
+from routes import ong_routes  
 from routes.projeto_routes import project_bp
 from routes.volunteer import volunteer_bp
 
@@ -25,7 +26,6 @@ app.config["JWT_SECRET_KEY"] = JWT_SECRET_KEY
 app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(days=7)
 
 db.init_app(app)
-# Flask-Migrate (Alembic): o esquema do banco é versionado na pasta migrations/.
 # Criar/atualizar as tabelas: flask --app app db upgrade
 migrate = Migrate(app, db)
 JWTManager(app)
@@ -48,6 +48,29 @@ def health():
     except Exception as exc:
         db.session.rollback()
         return jsonify({"status": "error", "database": str(exc)}), 500
+
+
+@app.cli.command("apoiador")
+@click.argument("email")
+@click.option("--remover", is_flag=True, help="Tira o selo em vez de dar.")
+def apoiador(email, remover):
+    """Dá (ou tira, com --remover) o selo "Apoiador SETHO" de uma conta.
+
+    Vale para usuários (voluntários/doadores) e ONGs. Use o e-mail de login:
+        flask --app app apoiador usuario@setho.com
+        flask --app app apoiador ong@setho.com --remover
+    """
+    user = User.query.filter(db.func.lower(User.email) == email.strip().lower()).first()
+    if not user:
+        raise click.ClickException(f"Nenhuma conta com o e-mail {email}.")
+
+    user.supporter = not remover
+    db.session.commit()
+
+    org = Organization.query.filter_by(user_id=user.id).first()
+    quem = f"a ONG {org.name}" if org else f"{user.name} ({'ONG' if user.role == 'ong' else 'usuário'})"
+    estado = "removido de" if remover else "dado a"
+    click.echo(f'Selo "Apoiador SETHO" {estado} {quem}, conta {user.email}.')
 
 
 if __name__ == "__main__":
