@@ -1,8 +1,8 @@
-"""Isolamento de dados entre ONGs, permissões e problemas de segurança conhecidos.
+"""Isolamento de dados entre ONGs, permissões e segurança.
 
-Testes marcados com xfail documentam falhas JÁ IDENTIFICADAS na auditoria e
-ainda não corrigidas (o motivo indica o dia do plano). strict=True: quando a
-correção for feita, o teste passa a "falhar" como XPASS e deve virar teste normal.
+As 6 falhas encontradas na auditoria de 10/11 começaram aqui como testes
+"xfail" (falha esperada). Foram corrigidas em 15/11 e viraram testes normais:
+se alguma voltar a acontecer, o teste correspondente falha.
 """
 
 import pytest
@@ -46,7 +46,7 @@ def test_ia_e_exclusiva_de_ong_e_exige_chave(client, usuario, ong_a):
     assert client.post("/api/ong/ia/escrever", headers=ong_a, json=pedido).status_code == 503
 
 
-# ---------- Falhas conhecidas (auditoria de 10/11) ----------
+# ---------- Falhas da auditoria de 10/11 (corrigidas em 15/11) ----------
 
 def test_doacao_nao_altera_meta_de_outra_ong(client, usuario, ids):
     need_b = ids["need_b"]
@@ -74,14 +74,40 @@ def test_ong_nao_cria_vaga_no_passado(client, ong_a):
     assert r.status_code == 400
 
 
-@pytest.mark.xfail(strict=True, reason="Sem limite de tamanho de requisição (D3)")
 def test_requisicao_gigante_e_recusada(client, usuario):
-    r = client.put("/auth/me", headers=usuario, json={"photo": "A" * 5_000_000})
+    # 10 MB: acima do limite de 6 MB. (5 MB era pouco: "Editar ONG" com logo e
+    # capa de 2 MB cada já envia ~5,4 MB, e isso precisa continuar funcionando.)
+    r = client.put("/auth/me", headers=usuario, json={"photo": "A" * 10_000_000})
     assert r.status_code == 413
+    assert "2 MB" in r.get_json()["error"]
 
 
-@pytest.mark.xfail(strict=True, reason="Sem limite de tentativas de login (D6)")
+def test_editar_ong_com_logo_e_capa_de_2mb_funciona(client, ong_a):
+    imagem = "data:image/png;base64," + "A" * 2_700_000  # 2 MB em base64
+    r = client.put("/api/ong/profile", headers=ong_a, json={"image": imagem, "cover": imagem})
+    assert r.status_code == 200
+
+
 def test_login_bloqueia_apos_varias_tentativas(client):
     codigos = [client.post("/auth/login", json={"email": "usuario@setho.com", "password": "x"}).status_code
                for _ in range(10)]
     assert 429 in codigos
+
+
+def test_bloqueio_libera_quem_acerta_antes_do_limite(client):
+    for _ in range(4):
+        client.post("/auth/login", json={"email": "usuario@setho.com", "password": "x"})
+    # 4 erros e depois a senha certa: entra e a contagem zera.
+    assert client.post("/auth/login", json={"email": "usuario@setho.com", "password": "123456"}).status_code == 200
+    for _ in range(4):
+        assert client.post("/auth/login", json={"email": "usuario@setho.com", "password": "x"}).status_code == 401
+
+
+def test_bloqueio_vale_mesmo_com_a_senha_certa(client):
+    for _ in range(5):
+        client.post("/auth/login", json={"email": "usuario@setho.com", "password": "x"})
+    r = client.post("/auth/login", json={"email": "usuario@setho.com", "password": "123456"})
+    assert r.status_code == 429
+    assert "Tente de novo" in r.get_json()["error"]
+    # Outra conta não é afetada.
+    assert client.post("/auth/login", json={"email": "ong@setho.com", "password": "123456"}).status_code == 200

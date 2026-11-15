@@ -11,6 +11,7 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
 from sqlalchemy import or_
 
+import limite_login
 from authz import current_user, make_token
 from models import Favorite, Notification, Organization, User, db
 
@@ -66,13 +67,21 @@ def register():
 @auth_bp.route("/auth/login", methods=["POST"])
 def login():
     data = request.get_json() or {}
-    email = data.get("email", "").strip().lower()
-    password = data.get("password", "")
-    user = User.query.filter_by(email=email).first()
+    email = str(data.get("email", "")).strip().lower()
+    password = str(data.get("password", ""))
+    ip = request.remote_addr or "?"
 
+    espera = limite_login.segundos_bloqueado(email, ip)
+    if espera:
+        minutos = (espera + 59) // 60
+        return jsonify({"error": f"Muitas tentativas de login. Tente de novo em {minutos} min."}), 429
+
+    user = User.query.filter_by(email=email).first()
     if not user or not user.check_password(password):
+        limite_login.registrar_falha(email, ip)
         return jsonify({"error": "E-mail ou senha incorretos."}), 401
 
+    limite_login.limpar(email, ip)
     return jsonify({"access_token": make_token(user), "user": user.to_dict()}), 200
 
 

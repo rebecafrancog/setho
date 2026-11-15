@@ -23,6 +23,7 @@ import pytest  # noqa: E402
 from app import app as flask_app  # noqa: E402
 from models import db  # noqa: E402
 import seed  # noqa: E402
+import limite_login  # noqa: E402
 
 SENHA = "123456"
 
@@ -30,6 +31,7 @@ SENHA = "123456"
 @pytest.fixture()
 def app():
     flask_app.config["TESTING"] = True
+    limite_login.limpar_tudo()  # cada teste começa sem falhas de login
     with flask_app.app_context():
         db.drop_all()
         db.create_all()

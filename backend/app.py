@@ -26,6 +26,10 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = engine_options(app.config["SQLALCHEMY_DATABASE_URI"])
 app.config["JWT_SECRET_KEY"] = JWT_SECRET_KEY
 app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(days=7)
+# Tamanho máximo de cada pedido. O maior pedido legítimo é "Editar ONG" com
+# logo e capa de 2 MB cada (~5,4 MB em base64). Acima disso o Flask recusa
+# antes de ler o corpo, sem gastar memória (erro 413).
+app.config["MAX_CONTENT_LENGTH"] = 6 * 1024 * 1024
 
 db.init_app(app)
 # Criar/atualizar as tabelas: flask --app app db upgrade
@@ -40,6 +44,13 @@ app.register_blueprint(volunteer_bp)
 app.register_blueprint(donation_bp)
 app.register_blueprint(project_bp)
 app.register_blueprint(ia_bp)
+
+
+@app.errorhandler(413)
+def pedido_grande_demais(_erro):
+    """Resposta em JSON (o padrão do Flask é uma página HTML) para o
+    frontend conseguir mostrar a mensagem."""
+    return jsonify({"error": "Os dados enviados são grandes demais. Use imagens de até 2 MB."}), 413
 
 
 @app.errorhandler(DadoInvalido)
