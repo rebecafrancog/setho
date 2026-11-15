@@ -13,6 +13,9 @@ export interface Account {
   email: string;
   password: string;
   city: string;
+  state?: string;  // sigla do estado, ex.: "PB"
+  cep?: string;    // só números
+  phone?: string;  // WhatsApp com DDD, só números
   role: AccountRole;
   org?: string;
   photo?: string;
@@ -33,6 +36,10 @@ export interface Organization {
   history: string;
   image: string;
   cover?: string;
+  state?: string;
+  cep?: string;
+  address?: string;
+  phone?: string;  // WhatsApp da ONG, só números
   /** Selo "Apoiador SETHO": a conta dona da ONG apoiou a manutenção da plataforma. */
   supporter?: boolean;
 }

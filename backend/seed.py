@@ -31,7 +31,7 @@ def em_dias(n: int) -> str:
 
 ONGS = [
     {
-        "conta": {"name": "Ana Souza", "email": "ong@setho.com", "city": "João Pessoa"},
+        "conta": {"name": "Ana Souza", "email": "ong@setho.com", "city": "João Pessoa", "state": "PB", "cep": "58055000", "phone": "83999990001"},
         "org": {
             "name": "Instituto Raízes do Amanhã",
             "city": "João Pessoa",
@@ -42,7 +42,8 @@ ONGS = [
             "mission": "Garantir que toda criança do bairro tenha acesso a uma educação de qualidade e a novas oportunidades.",
             "history": "Fundado em 2015 por professoras voluntárias, hoje atende mais de 120 estudantes por semana.",
             "cnpj": "12.345.678/0001-90",
-            "phone": "(83) 99999-0001",
+            "phone": "83999990001",
+            "cep": "58055000",
             "address": "Rua das Acácias, 120",
         },
         "needs": [
@@ -58,7 +59,7 @@ ONGS = [
         ],
     },
     {
-        "conta": {"name": "Carlos Lima", "email": "patas@setho.com", "city": "João Pessoa"},
+        "conta": {"name": "Carlos Lima", "email": "patas@setho.com", "city": "João Pessoa", "state": "PB", "cep": "58038000", "phone": "83999990002"},
         "org": {
             "name": "Patas Solidárias",
             "city": "João Pessoa",
@@ -69,7 +70,8 @@ ONGS = [
             "mission": "Reduzir o abandono animal com resgate, cuidado veterinário e adoção consciente.",
             "history": "Grupo de vizinhos que se organizou em 2018 e hoje mantém um abrigo com 40 animais.",
             "cnpj": "23.456.789/0001-01",
-            "phone": "(83) 99999-0002",
+            "phone": "83999990002",
+            "cep": "58038000",
             "address": "Av. Oceano Atlântico, 900",
         },
         "needs": [
@@ -83,7 +85,7 @@ ONGS = [
         ],
     },
     {
-        "conta": {"name": "Marta Alves", "email": "viver@setho.com", "city": "Campina Grande"},
+        "conta": {"name": "Marta Alves", "email": "viver@setho.com", "city": "Campina Grande", "state": "PB", "cep": "58400000", "phone": "83999990003"},
         "org": {
             "name": "Viver Bem Idosos",
             "city": "Campina Grande",
@@ -94,7 +96,8 @@ ONGS = [
             "mission": "Promover um envelhecimento ativo, saudável e com companhia.",
             "history": "Nasceu em 2012 em uma paróquia do Centro e atende 70 idosos semanalmente.",
             "cnpj": "34.567.890/0001-12",
-            "phone": "(83) 99999-0003",
+            "phone": "83999990003",
+            "cep": "58400000",
             "address": "Rua Maciel Pinheiro, 45",
         },
         "needs": [
@@ -108,11 +111,12 @@ ONGS = [
 ]
 
 
-def obter_ou_criar_usuario(name, email, city, role):
+def obter_ou_criar_usuario(name, email, city, role, **extras):
+    """extras: state, cep, phone (endereço e WhatsApp da conta)."""
     user = User.query.filter_by(email=email).first()
     if user:
         return user, False
-    user = User(name=name, email=email, city=city, role=role, supporter=email in APOIADORES_DEMO)
+    user = User(name=name, email=email, city=city, role=role, supporter=email in APOIADORES_DEMO, **extras)
     user.set_password(SENHA_DEMO)
     db.session.add(user)
     db.session.flush()  # gera o id sem fechar a transação
@@ -120,12 +124,15 @@ def obter_ou_criar_usuario(name, email, city, role):
 
 
 def popular():
-    _, criado = obter_ou_criar_usuario("Lucas Pereira", "usuario@setho.com", "João Pessoa", "user")
+    _, criado = obter_ou_criar_usuario(
+        "Lucas Pereira", "usuario@setho.com", "João Pessoa", "user",
+        state="PB", cep="58010000", phone="83988880001",
+    )
     print(("Criada" if criado else "Já existia") + " a conta usuario@setho.com")
 
     for item in ONGS:
         conta = item["conta"]
-        user, _ = obter_ou_criar_usuario(conta["name"], conta["email"], conta["city"], "ong")
+        user, _ = obter_ou_criar_usuario(**conta, role="ong")
 
         org = Organization.query.filter_by(user_id=user.id).first()
         if org:

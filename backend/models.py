@@ -28,6 +28,11 @@ class User(db.Model):
     password_hash = db.Column(db.String(255), nullable=False)
     role = db.Column(db.String(20), nullable=False, default="user")
     city = db.Column(db.String(100), nullable=False)
+    # Endereço e contato. Opcionais no banco porque contas antigas não têm;
+    # o cadastro novo exige os três (ver routes/auth_routes.py).
+    state = db.Column(db.String(2), nullable=True)   # sigla: "PB"
+    cep = db.Column(db.String(8), nullable=True)     # só números: "58055000"
+    phone = db.Column(db.String(11), nullable=True)  # WhatsApp com DDD, só números
     photo = db.Column(ImageText, nullable=True)
     notifications_enabled = db.Column(db.Boolean, default=True)
     # Incrementado ao trocar a senha ou excluir a conta: todo JWT emitido
@@ -51,6 +56,9 @@ class User(db.Model):
             "email": self.email,
             "role": self.role,
             "city": self.city,
+            "state": self.state,
+            "cep": self.cep,
+            "phone": self.phone,
             "photo": self.photo,
             "notifications": self.notifications_enabled,
             "supporter": bool(self.supporter),
@@ -79,6 +87,7 @@ class Organization(db.Model):
     phone = db.Column(db.String(30), nullable=True)
     address = db.Column(db.String(255), nullable=True)
     state = db.Column(db.String(50), nullable=True)
+    cep = db.Column(db.String(8), nullable=True)  # só números
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     # Preenchido quando a conta da ONG é excluída: a ONG some do catálogo, mas
     # o histórico de quem doou continua consistente.
@@ -107,6 +116,7 @@ class Organization(db.Model):
             "phone": self.phone,
             "address": self.address,
             "state": self.state,
+            "cep": self.cep,
             # O selo é da conta dona da ONG (ver User.supporter).
             "supporter": bool(owner.supporter) if (owner := db.session.get(User, self.user_id)) else False,
         }
@@ -232,6 +242,8 @@ class Registration(db.Model):
             "user": self.user_id,
             "name": self.user.name if self.user else "",
             "supporter": bool(self.user.supporter) if self.user else False,
+            # O WhatsApp do voluntário só aparece para a ONG da vaga (rota /api/ong/registrations).
+            "phone": self.user.phone if self.user else None,
             "opportunity": self.opportunity_id,
             "org": self.opportunity.org_id if self.opportunity else None,
             "date": date_text,

@@ -1,0 +1,60 @@
+/**
+ * Utilidades brasileiras: estados, máscaras de CEP e telefone, link do
+ * WhatsApp e consulta de CEP no ViaCEP (https://viacep.com.br).
+ *
+ * O banco guarda CEP e telefone só com números; estas funções formatam
+ * para mostrar na tela.
+ */
+
+export const ESTADOS: {sigla: string; nome: string}[] = [
+  {sigla: 'AC', nome: 'Acre'}, {sigla: 'AL', nome: 'Alagoas'}, {sigla: 'AP', nome: 'Amapá'},
+  {sigla: 'AM', nome: 'Amazonas'}, {sigla: 'BA', nome: 'Bahia'}, {sigla: 'CE', nome: 'Ceará'},
+  {sigla: 'DF', nome: 'Distrito Federal'}, {sigla: 'ES', nome: 'Espírito Santo'}, {sigla: 'GO', nome: 'Goiás'},
+  {sigla: 'MA', nome: 'Maranhão'}, {sigla: 'MT', nome: 'Mato Grosso'}, {sigla: 'MS', nome: 'Mato Grosso do Sul'},
+  {sigla: 'MG', nome: 'Minas Gerais'}, {sigla: 'PA', nome: 'Pará'}, {sigla: 'PB', nome: 'Paraíba'},
+  {sigla: 'PR', nome: 'Paraná'}, {sigla: 'PE', nome: 'Pernambuco'}, {sigla: 'PI', nome: 'Piauí'},
+  {sigla: 'RJ', nome: 'Rio de Janeiro'}, {sigla: 'RN', nome: 'Rio Grande do Norte'}, {sigla: 'RS', nome: 'Rio Grande do Sul'},
+  {sigla: 'RO', nome: 'Rondônia'}, {sigla: 'RR', nome: 'Roraima'}, {sigla: 'SC', nome: 'Santa Catarina'},
+  {sigla: 'SP', nome: 'São Paulo'}, {sigla: 'SE', nome: 'Sergipe'}, {sigla: 'TO', nome: 'Tocantins'},
+];
+
+export const soDigitos = (valor: unknown) => String(valor ?? '').replace(/\D/g, '');
+
+/** "58055000" → "58055-000" (aceita o valor sendo digitado). */
+export function formatarCep(valor: unknown) {
+  const d = soDigitos(valor).slice(0, 8);
+  return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
+}
+
+/** "83999990001" → "(83) 99999-0001"; fixo com 10 números → "(83) 3222-1111". */
+export function formatarTelefone(valor: unknown) {
+  const d = soDigitos(valor).slice(0, 11);
+  if (d.length <= 2) return d.length ? `(${d}` : '';
+  const ddd = `(${d.slice(0, 2)}) `, resto = d.slice(2);
+  const meio = d.length === 11 ? 5 : 4;
+  return resto.length > meio ? `${ddd}${resto.slice(0, meio)}-${resto.slice(meio)}` : ddd + resto;
+}
+
+/** Link que abre a conversa no WhatsApp (com o código do Brasil, 55). */
+export function linkWhatsApp(telefone: unknown, mensagem?: string) {
+  const d = soDigitos(telefone);
+  if (d.length < 10) return null;
+  const texto = mensagem ? `?text=${encodeURIComponent(mensagem)}` : '';
+  return `https://wa.me/55${d}${texto}`;
+}
+
+export type EnderecoCep = {state: string; city: string; district: string; address: string};
+
+/**
+ * Consulta o CEP no ViaCEP. Devolve null se o CEP não existir.
+ * Lança erro se o serviço estiver fora do ar (a tela pede para preencher à mão).
+ */
+export async function buscarCep(cep: string): Promise<EnderecoCep | null> {
+  const d = soDigitos(cep);
+  if (d.length !== 8) return null;
+  const resposta = await fetch(`https://viacep.com.br/ws/${d}/json/`);
+  if (!resposta.ok) throw new Error('ViaCEP indisponível');
+  const dados = await resposta.json();
+  if (dados.erro) return null;  // o ViaCEP responde {erro: true} para CEP inexistente
+  return {state: dados.uf, city: dados.localidade, district: dados.bairro || '', address: dados.logradouro || ''};
+}

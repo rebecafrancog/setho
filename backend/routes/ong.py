@@ -8,7 +8,7 @@ from flask_jwt_extended import jwt_required
 
 from authz import current_identity, require_ong
 from models import Organization, Opportunity, User, add_notification, db
-from validacao import data_futura, vagas
+from validacao import cep, data_futura, uf, vagas, whatsapp
 
 ong_bp = Blueprint("ong", __name__, url_prefix="/api/ong")
 
@@ -25,9 +25,9 @@ def setup_ong_profile():
         return jsonify({"error": "Perfil de ONG já cadastrado para esta conta"}), 400
 
     data = request.get_json() or {}
-    required = ["name", "city", "category", "description"]
+    required = ["name", "city", "state", "cep", "phone", "category", "description"]
     if not all(data.get(field) for field in required):
-        return jsonify({"error": "Preencha nome, cidade, categoria e descrição"}), 400
+        return jsonify({"error": "Preencha nome, CEP, estado, cidade, WhatsApp, categoria e descrição"}), 400
 
     org = Organization(
         user_id=identity["id"],
@@ -41,9 +41,10 @@ def setup_ong_profile():
         image_url=data.get("image") or "/setho.jpeg",
         cover=data.get("cover"),
         cnpj=data.get("cnpj"),
-        phone=data.get("phone"),
+        phone=whatsapp(data["phone"]),
         address=data.get("address"),
-        state=data.get("state"),
+        state=uf(data["state"]),
+        cep=cep(data["cep"]),
     )
     db.session.add(org)
     db.session.commit()
@@ -71,9 +72,15 @@ def update_ong_profile():
         return jsonify({"error": "Cadastre os dados da sua ONG"}), 404
 
     data = request.get_json() or {}
-    for field in ["name", "city", "district", "category", "description", "mission", "history", "cover", "cnpj", "phone", "address", "state"]:
+    for field in ["name", "city", "district", "category", "description", "mission", "history", "cover", "cnpj", "address"]:
         if field in data:
             setattr(org, field, data[field])
+    if "state" in data:
+        org.state = uf(data["state"])
+    if "cep" in data:
+        org.cep = cep(data["cep"])
+    if "phone" in data:
+        org.phone = whatsapp(data["phone"])
     if "image" in data:
         org.image_url = data["image"]
     db.session.commit()

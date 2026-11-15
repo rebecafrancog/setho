@@ -65,3 +65,9 @@
 /* Rodapé: aviso "Apoie o projeto" (fica abaixo do slogan, discreto) */
 .footer-support{margin:0;max-width:340px;font-size:10.5px;line-height:1.4;text-align:center;color:#607468;background:#faf9f0b8;padding:2px 6px;border-radius:6px}
 .footer-support a{color:#11553b;font-weight:600;text-decoration:underline}
+
+/* Campos de estado (select nativo) e aviso do CEP */
+.native-select{width:100%;min-height:48px;border:1px solid #d9e1d5;border-radius:10px;background:#fff;color:#254733;padding:0 12px;font-size:16px;font-family:inherit}
+.user-look .native-select{border-radius:7px;font-size:14px;min-height:45px}
+.native-select:focus{outline:2px solid var(--ring);outline-offset:1px}
+.field-hint{display:block;margin-top:4px;font-size:12px;color:#607468}

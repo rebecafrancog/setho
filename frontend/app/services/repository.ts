@@ -20,6 +20,9 @@ function mapUser(user: any, remember = true): Account {
     email: user.email,
     password: '',
     city: user.city,
+    state: user.state || '',
+    cep: user.cep || '',
+    phone: user.phone || '',
     role: user.role,
     org: user.org != null ? sid(user.org) : undefined,
     photo: user.photo,
@@ -149,7 +152,7 @@ export const repository = {
     return mapUser(payload.user, remember);
   },
 
-  async registerUser(values: {name: string; email: string; password: string; city: string}, remember = true) {
+  async registerUser(values: {name: string; email: string; password: string; city: string; state: string; cep: string; phone: string}, remember = true) {
     const payload = await api<{access_token: string; user: any}>('/auth/register', {
       method: 'POST',
       body: JSON.stringify({...values, role: 'user'}),
@@ -166,6 +169,9 @@ export const repository = {
         email: values.email,
         password: values.password,
         city: values.city,
+        state: values.state,
+        cep: values.cep,
+        phone: values.phone,
         role: 'ong',
       }),
     });
@@ -185,6 +191,7 @@ export const repository = {
         phone: values.phone,
         address: values.address,
         state: values.state,
+        cep: values.cep,
       }),
     });
     return mapUser({...payload.user, role: 'ong'}, remember);
@@ -206,6 +213,7 @@ export const repository = {
         phone: values.phone,
         address: values.address,
         state: values.state,
+        cep: values.cep,
       }),
     });
   },
@@ -245,7 +253,7 @@ export const repository = {
   },
 
   /** Qualquer conta: altera nome, e-mail, cidade, foto ou preferência de notificações. */
-  updateProfile(values: {name?: string; email?: string; city?: string; photo?: string; notifications?: boolean}) {
+  updateProfile(values: {name?: string; email?: string; city?: string; state?: string; cep?: string; phone?: string; photo?: string; notifications?: boolean}) {
     return api('/auth/me', {method: 'PUT', body: JSON.stringify(values)});
   },
 

@@ -20,3 +20,7 @@
 /* Recuperar acesso: aviso de código enviado */
 .recovery-sent{display:flex;gap:8px;align-items:flex-start;background:#eef3e5;color:#11553b;border-radius:10px;padding:10px 12px}
 .recovery-sent svg{flex:none;margin-top:2px}
+
+/* Contato por WhatsApp (página da ONG e lista de inscritos) */
+.whatsapp-link{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.card .whatsapp-link{margin:4px 0}

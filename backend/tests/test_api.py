@@ -27,7 +27,8 @@ def test_rota_protegida_sem_token_e_recusada(client):
 
 
 def test_cadastro_e_email_duplicado(client):
-    dados = {"name": "Nova", "email": "nova@teste.com", "password": "segura123", "city": "Recife", "role": "user"}
+    dados = {"name": "Nova", "email": "nova@teste.com", "password": "segura123", "city": "Recife",
+             "state": "PE", "cep": "50030-000", "phone": "(81) 98888-0000", "role": "user"}
     assert client.post("/auth/register", json=dados).status_code == 201
     assert client.post("/auth/register", json=dados).status_code == 409
 

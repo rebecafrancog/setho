@@ -17,6 +17,7 @@ from sqlalchemy import or_
 
 import limite_login
 from email_service import enviar_email
+from validacao import cep, uf, whatsapp
 from authz import current_user, make_token
 from models import Favorite, Notification, Organization, PasswordResetToken, User, db
 
@@ -35,7 +36,7 @@ def email_valido(email: str) -> bool:
 @auth_bp.route("/auth/register", methods=["POST"])
 def register():
     data = request.get_json() or {}
-    required_fields = ["name", "email", "password", "city", "role"]
+    required_fields = ["name", "email", "password", "city", "state", "cep", "phone", "role"]
     if not all(field in data for field in required_fields):
         return jsonify({"error": "Campos obrigatórios ausentes"}), 400
 
@@ -57,6 +58,10 @@ def register():
         email=email,
         role=data["role"],
         city=data["city"].strip(),
+        # Validados em validacao.py; um valor errado vira resposta 400.
+        state=uf(data["state"]),
+        cep=cep(data["cep"]),
+        phone=whatsapp(data["phone"]),
     )
     user.set_password(data["password"])
     db.session.add(user)
@@ -119,6 +124,12 @@ def update_current_user():
         user.name = data["name"].strip()
     if "city" in data:
         user.city = data["city"].strip()
+    if "state" in data:
+        user.state = uf(data["state"])
+    if "cep" in data:
+        user.cep = cep(data["cep"])
+    if "phone" in data:
+        user.phone = whatsapp(data["phone"])
     if "photo" in data:
         user.photo = data["photo"]
     if "notifications" in data:
