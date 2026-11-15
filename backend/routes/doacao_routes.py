@@ -49,7 +49,15 @@ def create_donation():
     target_id = data.get("target_id")
     target_kind = data.get("target_kind")
     campaign = _campaign(target_id, target_kind)
-    target_title = data.get("target_title") or (campaign.title if campaign else "Apoio à organização")
+    if target_id and not campaign:
+        return jsonify({"error": "Necessidade ou projeto não encontrado"}), 404
+    # A campanha precisa ser da MESMA ONG que recebe a doação. Sem isto, dava
+    # para doar "para a ONG A" e fazer subir a meta de uma campanha da ONG B.
+    if campaign and campaign.org_id != org.id:
+        return jsonify({"error": "Esta necessidade ou projeto não pertence a esta ONG"}), 400
+    # O título vem do banco, não do navegador: assim ninguém grava um texto
+    # qualquer no histórico de doações.
+    target_title = campaign.title if campaign else "Apoio à organização"
 
     donation = Donation(
         org_id=org.id,

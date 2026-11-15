@@ -8,6 +8,7 @@ from flask_jwt_extended import jwt_required
 
 from authz import current_identity, require_ong
 from models import Organization, Opportunity, User, add_notification, db
+from validacao import data_futura, vagas
 
 ong_bp = Blueprint("ong", __name__, url_prefix="/api/ong")
 
@@ -109,10 +110,10 @@ def create_opportunity():
         title=data["title"],
         description=data["description"],
         category=data["category"],
-        date=data["date"],
+        date=data_futura(data["date"], "A data da vaga"),
         time=data["time"],
         location=data["location"],
-        slots=int(data["slots"]),
+        slots=vagas(data["slots"]),
         requirements=data.get("requirements", ""),
     )
     db.session.add(opportunity)
@@ -133,11 +134,13 @@ def update_opportunity(opp_id):
         return jsonify({"error": "Oportunidade não encontrada nesta ONG"}), 404
 
     data = request.get_json() or {}
-    for field in ["title", "description", "category", "date", "time", "location", "requirements", "status"]:
+    for field in ["title", "description", "category", "time", "location", "requirements", "status"]:
         if field in data:
             setattr(opportunity, field, data[field])
+    if "date" in data:
+        opportunity.date = data_futura(data["date"], "A data da vaga", atual=opportunity.date)
     if "slots" in data:
-        opportunity.slots = int(data["slots"])
+        opportunity.slots = vagas(data["slots"])
     db.session.commit()
     return jsonify({"opportunity": opportunity.to_dict()}), 200
 

@@ -5,6 +5,8 @@ o que já existia no app.py. O token JWT vai no header:
 Authorization: Bearer <access_token>
 """
 
+import re
+
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
 from sqlalchemy import or_
@@ -13,6 +15,15 @@ from authz import current_user, make_token
 from models import Favorite, Notification, Organization, User, db
 
 auth_bp = Blueprint("auth", __name__)
+
+# Validação feita AQUI, no backend: a do formulário pode ser pulada por quem
+# chama a API direto. Formato simples: algo@dominio.algo, sem espaços.
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+SENHA_MINIMA = 6
+
+
+def email_valido(email: str) -> bool:
+    return bool(EMAIL_RE.match(email)) and len(email) <= 120
 
 
 @auth_bp.route("/auth/register", methods=["POST"])
@@ -25,7 +36,13 @@ def register():
     if data["role"] not in ["user", "ong"]:
         return jsonify({"error": "Papel inválido. Escolha 'user' ou 'ong'"}), 400
 
-    email = data["email"].strip().lower()
+    email = str(data["email"]).strip().lower()
+    if not email_valido(email):
+        return jsonify({"error": "Informe um e-mail válido, como nome@exemplo.com"}), 400
+    if len(str(data["password"])) < SENHA_MINIMA:
+        return jsonify({"error": f"A senha precisa ter pelo menos {SENHA_MINIMA} caracteres"}), 400
+    if not str(data["name"]).strip() or not str(data["city"]).strip():
+        return jsonify({"error": "Preencha nome e cidade"}), 400
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "E-mail já cadastrado"}), 409
 
@@ -77,7 +94,9 @@ def update_current_user():
 
     data = request.get_json() or {}
     if "email" in data:
-        email = data["email"].strip().lower()
+        email = str(data["email"]).strip().lower()
+        if not email_valido(email):
+            return jsonify({"error": "Informe um e-mail válido, como nome@exemplo.com"}), 400
         taken = User.query.filter(User.email == email, User.id != user.id).first()
         if taken:
             return jsonify({"error": "Este e-mail já está em uso."}), 409
@@ -102,8 +121,8 @@ def change_password():
     if not user:
         return jsonify({"error": "Usuário não encontrado"}), 404
     password = (request.get_json() or {}).get("password", "")
-    if len(password) < 6:
-        return jsonify({"error": "A senha precisa ter pelo menos 6 caracteres"}), 400
+    if len(password) < SENHA_MINIMA:
+        return jsonify({"error": f"A senha precisa ter pelo menos {SENHA_MINIMA} caracteres"}), 400
     user.set_password(password)
     db.session.commit()
     return jsonify({"message": "Senha atualizada"}), 200

@@ -10,6 +10,7 @@ from sqlalchemy import text
 
 from config import JWT_SECRET_KEY, database_uri, engine_options
 from models import Organization, User, db
+from validacao import DadoInvalido
 from routes.auth_routes import auth_bp
 from routes.doacao_routes import donation_bp
 from routes.feed import feed_bp
@@ -39,6 +40,14 @@ app.register_blueprint(volunteer_bp)
 app.register_blueprint(donation_bp)
 app.register_blueprint(project_bp)
 app.register_blueprint(ia_bp)
+
+
+@app.errorhandler(DadoInvalido)
+def dado_invalido(erro):
+    """Uma regra de validacao.py recusou um valor: responde 400 com a mensagem
+    e desfaz qualquer alteração que a rota tenha feito pela metade."""
+    db.session.rollback()
+    return jsonify({"error": str(erro)}), 400
 
 
 @app.route("/health", methods=["GET"])

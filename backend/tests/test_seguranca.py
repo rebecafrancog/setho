@@ -48,7 +48,6 @@ def test_ia_e_exclusiva_de_ong_e_exige_chave(client, usuario, ong_a):
 
 # ---------- Falhas conhecidas (auditoria de 10/11) ----------
 
-@pytest.mark.xfail(strict=True, reason="C3 - alvo da doação não é validado contra a ONG (D3)")
 def test_doacao_nao_altera_meta_de_outra_ong(client, usuario, ids):
     need_b = ids["need_b"]
     client.post("/api/donations", headers=usuario, json={
@@ -56,21 +55,18 @@ def test_doacao_nao_altera_meta_de_outra_ong(client, usuario, ids):
     assert client.get(f"/api/needs/{need_b['id']}").get_json()["raised"] == need_b["raised"]
 
 
-@pytest.mark.xfail(strict=True, reason="Validação de cadastro ausente (D3)")
 def test_cadastro_recusa_email_invalido_e_senha_fraca(client):
     r = client.post("/auth/register", json={
         "name": "x", "email": "naoeumemail", "password": "1", "city": "y", "role": "user"})
     assert r.status_code == 400
 
 
-@pytest.mark.xfail(strict=True, reason="Validação de regras de negócio ausente (D3)")
 def test_ong_nao_cria_meta_negativa(client, ong_a):
     r = client.post("/api/ong/needs", headers=ong_a, json={
         "title": "t", "description": "d", "goal": -50, "category": "Outras"})
     assert r.status_code == 400
 
 
-@pytest.mark.xfail(strict=True, reason="Validação de regras de negócio ausente (D3)")
 def test_ong_nao_cria_vaga_no_passado(client, ong_a):
     r = client.post("/api/ong/opportunities", headers=ong_a, json={
         "title": "t", "description": "d", "category": "Outras", "date": "2001-01-01",

@@ -10,6 +10,7 @@ from flask_jwt_extended import jwt_required
 from authz import require_ong
 from models import Donation, Need, Project, Registration, add_notification, db
 from routes.ong import ong_bp
+from validacao import meta, prazo_opcional
 
 
 def _own_org():
@@ -45,8 +46,8 @@ def create_need():
         org_id=org.id,
         title=data["title"],
         description=data["description"],
-        goal=float(data["goal"]),
-        deadline=data.get("deadline"),
+        goal=meta(data["goal"]),
+        deadline=prazo_opcional(data.get("deadline")),
         category=data["category"],
         image_url=data.get("image") or "/setho.jpeg",
     )
@@ -65,11 +66,13 @@ def update_need(need_id):
     if not need:
         return jsonify({"error": "Necessidade não encontrada nesta ONG"}), 404
     data = request.get_json() or {}
-    for field in ["title", "description", "deadline", "category", "status"]:
+    for field in ["title", "description", "category", "status"]:
         if field in data:
             setattr(need, field, data[field])
+    if "deadline" in data:
+        need.deadline = prazo_opcional(data["deadline"], atual=need.deadline)
     if "goal" in data:
-        need.goal = float(data["goal"])
+        need.goal = meta(data["goal"])
     if "image" in data:
         need.image_url = data["image"]
     db.session.commit()
@@ -116,8 +119,8 @@ def create_project():
         description=data["description"],
         objective=data.get("objective"),
         audience=data.get("audience"),
-        goal=float(data["goal"]),
-        deadline=data.get("deadline"),
+        goal=meta(data["goal"]),
+        deadline=prazo_opcional(data.get("deadline")),
         image_url=data.get("image") or "/setho.jpeg",
     )
     db.session.add(project)
@@ -135,11 +138,13 @@ def update_project(project_id):
     if not project:
         return jsonify({"error": "Projeto não encontrado nesta ONG"}), 404
     data = request.get_json() or {}
-    for field in ["title", "description", "objective", "audience", "deadline", "status"]:
+    for field in ["title", "description", "objective", "audience", "status"]:
         if field in data:
             setattr(project, field, data[field])
+    if "deadline" in data:
+        project.deadline = prazo_opcional(data["deadline"], atual=project.deadline)
     if "goal" in data:
-        project.goal = float(data["goal"])
+        project.goal = meta(data["goal"])
     if "image" in data:
         project.image_url = data["image"]
     db.session.commit()
