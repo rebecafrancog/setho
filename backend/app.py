@@ -1,3 +1,4 @@
+import os
 from datetime import timedelta
 
 import click
@@ -74,4 +75,11 @@ def apoiador(email, remover):
 
 
 if __name__ == "__main__":
-    app.run(debug=True, host="0.0.0.0", port=5000)
+    # Segurança:
+    # - host 127.0.0.1: só este computador acessa a API (o frontend roda na
+    #   mesma máquina). "0.0.0.0" abriria a API para toda a rede Wi-Fi.
+    # - debug desligado por padrão: o depurador do Flask permite executar
+    #   código Python pelo navegador. Para ligar de propósito, no PowerShell:
+    #   $env:FLASK_DEBUG="1"; python app.py
+    debug = os.getenv("FLASK_DEBUG") == "1"
+    app.run(debug=debug, host="127.0.0.1", port=5000)
