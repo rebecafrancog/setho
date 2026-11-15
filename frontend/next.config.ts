@@ -7,6 +7,9 @@ import { fileURLToPath } from "node:url";
 const frontendRoot = path.dirname(fileURLToPath(import.meta.url));
 
 const nextConfig = {
+  // Build "standalone": junta em .next/standalone só o necessário para rodar
+  // o site (usado pela imagem Docker). Não muda nada no "npm run dev".
+  output: "standalone" as const,
   turbopack: {
     root: frontendRoot,
   },

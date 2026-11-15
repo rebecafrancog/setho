@@ -119,6 +119,41 @@ cd backend
 
 > Algumas redes (de faculdade ou empresa) bloqueiam a porta 5432 do PostgreSQL. Se der `connection timeout expired`, use outra rede ou o modo de demonstração.
 
+### 4. Rodar com Docker (tudo com um comando)
+
+Precisa só do [Docker Desktop](https://www.docker.com/products/docker-desktop/) aberto. Não é preciso instalar Python nem Node.
+
+```powershell
+docker compose up --build
+```
+
+Abra **http://localhost:5173**. Na primeira vez, o build demora alguns minutos. Nas próximas, é bem mais rápido, porque o Docker reaproveita as etapas que não mudaram.
+
+| Comando | Para quê |
+| --- | --- |
+| `docker compose up --build` | Monta as imagens e liga o backend e o frontend |
+| `docker compose up -d` | Liga em segundo plano (libera o terminal) |
+| `docker compose logs -f backend` | Mostra o log da API (o código de recuperação de senha aparece aqui quando não há e-mail configurado) |
+| `docker compose ps` | Mostra o que está rodando e se está saudável |
+| `docker compose down` | Desliga (os dados de demonstração ficam guardados) |
+| `docker compose down -v` | Desliga e apaga os dados de demonstração |
+
+Esse é o **modo demonstração**: um banco SQLite guardado num volume do Docker, já com as contas de exemplo. Funciona sem internet; só a IA, o e-mail e a busca de CEP precisam dela. As chaves da IA e do e-mail são lidas do `backend/.env`, se ele existir.
+
+Para usar o **banco do Supabase**, com o `backend/.env` preenchido:
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.supabase.yml up --build
+```
+Nesse modo, nenhum dado de demonstração é criado. Para aplicar as migrações ao subir, acrescente `RUN_MIGRATIONS=1` no `backend/.env`.
+
+| Arquivo | O que faz |
+| --- | --- |
+| [`backend/Dockerfile`](backend/Dockerfile) | Monta a imagem da API: Python 3.12 + dependências + código, rodando com o servidor gunicorn |
+| [`backend/docker-entrypoint.sh`](backend/docker-entrypoint.sh) | Ao ligar: aplica as migrações, cria os dados de demonstração e sobe a API |
+| [`frontend/Dockerfile`](frontend/Dockerfile) | Monta a imagem do site em 3 estágios (dependências → build → imagem final enxuta) |
+| [`docker-compose.yml`](docker-compose.yml) | Liga os dois contêineres: portas, variáveis, volume de dados e ordem de inicialização |
+| [`docker-compose.supabase.yml`](docker-compose.supabase.yml) | Complemento que troca o banco de demonstração pelo Supabase |
+
 ### Contas de demonstração
 
 Senha de todas: `123456`.

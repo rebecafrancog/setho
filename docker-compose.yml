@@ -1,0 +1,48 @@
+# SETHO no Docker: backend (Flask) + frontend (Next.js) com um comando.
+#
+#   docker compose up --build      -> monta as imagens e liga tudo
+#   docker compose down            -> desliga (os dados do volume ficam)
+#   docker compose down -v         -> desliga E apaga os dados de demonstração
+#
+# Este arquivo é o MODO DEMONSTRAÇÃO: banco SQLite guardado num volume do
+# Docker, com contas e ONGs de exemplo. Funciona sem internet (só a IA, o
+# e-mail e a busca de CEP precisam dela).
+# Para usar o banco do Supabase, veja docker-compose.supabase.yml.
+
+services:
+  backend:
+    build: ./backend               # usa backend/Dockerfile
+    # Chaves opcionais (IA e e-mail) vêm do backend/.env, se ele existir.
+    env_file:
+      - path: ./backend/.env
+        required: false
+    # "environment" vale MAIS que o env_file: aqui forçamos o banco de
+    # demonstração, mesmo que o .env aponte para o Supabase.
+    environment:
+      DATABASE_URL: sqlite:////data/setho.db
+      # Só para a demonstração local. Em produção use um texto longo e secreto.
+      JWT_SECRET_KEY: chave-da-demonstracao-docker-nao-use-em-producao
+      RUN_MIGRATIONS: "1"
+      SEED_DEMO: "1"
+    volumes:
+      - setho-dados:/data          # o arquivo do SQLite sobrevive ao "down"
+    ports:
+      # "127.0.0.1:" = só este computador acessa (não fica exposto no Wi-Fi).
+      - "127.0.0.1:5000:5000"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend          # usa frontend/Dockerfile
+      args:
+        # Endereço que o NAVEGADOR usa para falar com a API.
+        NEXT_PUBLIC_API_URL: http://localhost:5000
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      backend:
+        condition: service_healthy # só liga depois que a API responder no /health
+    restart: unless-stopped
+
+volumes:
+  setho-dados:

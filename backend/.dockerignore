@@ -1,0 +1,21 @@
+# O que NÃO entra na imagem do backend (como um .gitignore para o Docker).
+# Menos arquivos = imagem menor, build mais rápido e nenhum segredo vazado.
+
+# Segredos: as variáveis chegam pelo docker-compose.yml, nunca dentro da imagem
+.env
+
+# Ambiente virtual do Windows (a imagem instala as dependências por conta própria)
+venv/
+.venv/
+
+# Arquivos gerados
+__pycache__/
+*.pyc
+.pytest_cache/
+instance/
+*.db
+
+# Testes e dependências de desenvolvimento não vão para a imagem
+tests/
+pytest.ini
+requirements-dev.txt
