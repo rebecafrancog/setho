@@ -2,6 +2,7 @@ import type {
   Account,
   AccountRole,
   Donation,
+  DonationStatus,
   FundingItem,
   Notification,
   Opportunity,
@@ -497,6 +498,14 @@ export const repository = {
     return api<AiResult>("/api/ong/ia/escrever", {
       method: "POST",
       body: JSON.stringify(request),
+    });
+  },
+
+  /** ONG: confirma (ou não) que o Pix de uma doação chegou na conta dela. */
+  reviewDonation(id: string, status: Exclude<DonationStatus, "pendente">) {
+    return api(`/api/ong/donations/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ status }),
     });
   },
 

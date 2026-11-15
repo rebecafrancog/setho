@@ -258,6 +258,14 @@ class Registration(db.Model):
         }
 
 
+# Situação de uma doação. Pix de verdade (ONG com chave Pix) começa
+# "pendente" e só soma na meta quando a ONG confirma que o dinheiro chegou.
+# Pix de demonstração já nasce "confirmada".
+DOACAO_PENDENTE = "pendente"
+DOACAO_CONFIRMADA = "confirmada"
+DOACAO_NAO_RECEBIDA = "nao_recebida"
+
+
 class Donation(db.Model):
     __tablename__ = "donations"
 
@@ -270,18 +278,28 @@ class Donation(db.Model):
     target_id = db.Column(db.Integer, nullable=True)
     target_kind = db.Column(db.String(20), nullable=True)
     target_title = db.Column(db.String(150), nullable=True)
+    status = db.Column(
+        db.String(20), nullable=False, default=DOACAO_CONFIRMADA, server_default=DOACAO_CONFIRMADA
+    )
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
-    def to_dict(self):
-        return {
+    def to_dict(self, com_doador=False):
+        dados = {
             "id": self.id,
             "org": self.org_id,
             "user": self.user_id,
             "amount": money(self.amount),
             "target": self.target_id,
             "targetTitle": self.target_title,
+            "status": self.status,
             "date": self.created_at.strftime("%d/%m/%Y") if self.created_at else None,
         }
+        # Só a ONG que recebeu vê o nome de quem doou: é com ele que ela
+        # procura o Pix no extrato do banco antes de confirmar.
+        if com_doador:
+            doador = db.session.get(User, self.user_id) if self.user_id else None
+            dados["donorName"] = doador.name if doador else "Conta excluída"
+        return dados
 
 
 class Notification(db.Model):

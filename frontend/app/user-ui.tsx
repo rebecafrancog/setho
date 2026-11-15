@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { donationStatusLabel } from "./models/setho";
 import type {
   Donation,
   Notification,
@@ -230,7 +231,9 @@ export function DonationHistoryCard({
           <CalendarDays size={13} />
           {money(donation.amount)} · {donation.date}
         </p>
-        <span className="status-badge">Concluída</span>
+        <span className={"status-badge status-doacao-" + donation.status}>
+          {donationStatusLabel[donation.status]}
+        </span>
       </div>
     </article>
   );

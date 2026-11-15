@@ -26,6 +26,7 @@ O SETHO reúne os dois lados num só lugar e dá às ONGs uma ferramenta de IA p
 - Edição do perfil (logo, capa, missão, história, principais necessidades e **chave Pix** para receber doações direto na conta da ONG).
 - Publicar e editar necessidades, projetos e vagas.
 - Ver doações recebidas e voluntários inscritos (com o WhatsApp de cada um), e atualizar o status de cada inscrição.
+- **Confirmar as doações por Pix**: a ONG confere o extrato do banco e marca cada Pix como recebido ou não recebido. Só as doações confirmadas contam na meta e nos totais.
 - **Assistente de Escrita com IA:** cria posts para Instagram, WhatsApp ou site, revisa textos e reescreve descrições.
 
 **Para todos**
@@ -56,7 +57,7 @@ O frontend conversa com o backend e, para o CEP, com o ViaCEP (API pública, sem
 | Banco de dados | PostgreSQL no Supabase (SQLite em memória nos testes e na demonstração) | [`backend/migrations/`](backend/migrations/) |
 | IA | Gemini (`gemini-3.5-flash-lite`) via SDK `google-genai` | [`backend/ia_service.py`](backend/ia_service.py) |
 | E-mail | Gmail (SMTP) e Brevo (API) | [`backend/email_service.py`](backend/email_service.py) |
-| Testes | pytest (110 testes) | [`backend/tests/`](backend/tests/) |
+| Testes | pytest (118 testes) | [`backend/tests/`](backend/tests/) |
 
 ## Inteligência Artificial
 
@@ -190,7 +191,7 @@ cd backend
 .\venv\Scripts\python.exe -m pytest
 ```
 
-São 110 testes, que rodam num banco temporário, sem tocar no Supabase, sem enviar e-mails e sem chamar a IA (essas partes são substituídas por *mocks*):
+São 118 testes, que rodam num banco temporário, sem tocar no Supabase, sem enviar e-mails e sem chamar a IA (essas partes são substituídas por *mocks*):
 
 | Arquivo | O que verifica |
 | --- | --- |
@@ -202,6 +203,7 @@ São 110 testes, que rodam num banco temporário, sem tocar no Supabase, sem env
 | `test_ia_cadastro.py` | Ajuda da IA no cadastro: formato de cada campo, validação e limite de uso |
 | `test_apoiador.py` | Selo Apoiador SETHO |
 | `test_pix.py` | Chave Pix da ONG: os 5 formatos do Banco Central, CPF/CNPJ com dígito verificador, cadastro e edição |
+| `test_confirmacao_doacao.py` | Doação por Pix fica pendente até a ONG confirmar; só confirmadas somam na meta; só a ONG dona confirma |
 | `test_config.py` | Configuração do banco |
 | `test_producao.py` | CORS e IP real atrás do proxy (Render) |
 
@@ -243,7 +245,7 @@ setho_project/
 
 ## Limitações e próximos passos
 
-- O Pix vai direto para a ONG, mas **sem confirmação automática**: a doação é registrada quando a pessoa clica em "Já fiz o Pix". Próximo passo: a ONG confirmar o recebimento no painel, ou integrar um meio de pagamento com aviso automático.
+- O Pix vai direto para a ONG e a **confirmação é manual**: a ONG confere o extrato e confirma cada doação no painel. Próximo passo: integrar um meio de pagamento com aviso automático (webhook), para confirmar sem depender da ONG.
 - O selo Apoiador SETHO é dado **manualmente** pela equipe (`flask --app app apoiador <email>`): integrar com a API do Apoia.se.
 - O bloqueio de login fica na memória do servidor: em produção, guardar em Redis ou no banco.
 - Publicar o sistema na internet (hospedagem do frontend e do backend).

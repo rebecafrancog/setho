@@ -8,7 +8,18 @@ from flask import jsonify, request
 from flask_jwt_extended import jwt_required
 
 from authz import require_ong
-from models import Donation, Need, Project, Registration, add_notification, db
+from models import (
+    DOACAO_CONFIRMADA,
+    DOACAO_NAO_RECEBIDA,
+    DOACAO_PENDENTE,
+    Donation,
+    Need,
+    Project,
+    Registration,
+    add_notification,
+    db,
+)
+from routes.doacao_routes import confirmar_doacao
 from routes.ong import ong_bp
 from validacao import meta, prazo_opcional
 
@@ -209,4 +220,41 @@ def list_received_donations():
         .order_by(Donation.created_at.desc())
         .all()
     )
-    return jsonify([item.to_dict() for item in items]), 200
+    return jsonify([item.to_dict(com_doador=True) for item in items]), 200
+
+
+@ong_bp.route("/donations/<int:donation_id>", methods=["PUT"])
+@jwt_required()
+def review_donation(donation_id):
+    """A ONG confere o extrato do banco e diz se o Pix chegou.
+
+    "confirmada": o valor passa a contar na meta e quem doou é avisado.
+    "nao_recebida": nada soma; quem doou é avisado para falar com a ONG.
+    Só doações pendentes podem ser revisadas, e uma única vez.
+    """
+    org, error = _own_org()
+    if error:
+        return error
+    donation = Donation.query.filter_by(id=donation_id, org_id=org.id).first()
+    if not donation:
+        return jsonify({"error": "Doação não encontrada nesta ONG"}), 404
+    if donation.status != DOACAO_PENDENTE:
+        return jsonify({"error": "Esta doação já foi revisada."}), 409
+
+    status = (request.get_json() or {}).get("status")
+    if status == DOACAO_CONFIRMADA:
+        confirmar_doacao(donation, org)
+        texto = f"A {org.name} confirmou o recebimento da sua doação de R$ {donation.amount:.2f}. Obrigado!"
+    elif status == DOACAO_NAO_RECEBIDA:
+        donation.status = DOACAO_NAO_RECEBIDA
+        texto = (
+            f"A {org.name} não encontrou o Pix de R$ {donation.amount:.2f} no extrato. "
+            "Se você pagou, fale com a ONG pelo WhatsApp da página dela."
+        )
+    else:
+        return jsonify({"error": "Status inválido"}), 400
+
+    if donation.user_id:
+        add_notification(texto, user_id=donation.user_id)
+    db.session.commit()
+    return jsonify(donation.to_dict(com_doador=True)), 200

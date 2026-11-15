@@ -291,6 +291,57 @@
     color: #317279
 }
 
+/* Situação das doações por Pix (ver Donation.status). */
+.status-doacao-pendente {
+    background: #fdf1d8;
+    color: #8a5a00
+}
+
+.status-doacao-nao_recebida {
+    background: #f6e1df;
+    color: #9a3a30
+}
+
+/* Aviso no painel e lista de doações que a ONG ainda precisa conferir. */
+.pending-donations {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    margin: 14px 0;
+    border-radius: 10px;
+    border: 1px solid #f0d9a8;
+    background: #fdf6e7;
+    color: #6b4a00;
+    text-decoration: none;
+    font-size: 12px
+}
+
+.pending-donations span {
+    flex: 1
+}
+
+.pending-donations b {
+    display: block;
+    font-size: 14px;
+    margin-bottom: 2px
+}
+
+.pending-card {
+    border-color: #f0d9a8
+}
+
+.donation-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px
+}
+
+.donation-actions>button {
+    flex: 1;
+    margin: 0
+}
+
 .status-encerrado {
     background: #ebebe5;
     color: #767970

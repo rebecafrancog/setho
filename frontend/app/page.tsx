@@ -38,6 +38,7 @@ import type {
   PendingDonation,
   SethoDatabase,
 } from "./models/setho";
+import { donationStatusLabel, isConfirmed } from "./models/setho";
 import { errorMessage } from "./utils/errors";
 import { pixCopiaECola, tipoDaChavePix, erroNaChavePix } from "./utils/pix";
 import { PixQrCode } from "./components/pix/pix-qr-code";
@@ -207,6 +208,7 @@ export default function App() {
     if (target !== route) go(target);
   }, [ready, route, loggedIn, role]);
   const mineDon = db.donations.filter((d) => d.user === user?.id),
+    mineConfirmed = mineDon.filter(isConfirmed),
     mineReg = db.registrations.filter((r) => r.user === user?.id);
   const requireLogin = () => {
     if (!user || admin) {
@@ -456,11 +458,16 @@ export default function App() {
           ) : (
             <div className="card" key={d.id}>
               <div className="between">
-                <b>{orgName(d.org)}</b>
+                <b>{d.donorName || orgName(d.org)}</b>
                 <b>{money(d.amount)}</b>
               </div>
               <p>{d.targetTitle || "Apoio à organização"}</p>
-              <small>{d.date} · Confirmada · Simulação</small>
+              <small>
+                {d.date} ·{" "}
+                <span className={"status-badge status-doacao-" + d.status}>
+                  {donationStatusLabel[d.status]}
+                </span>
+              </small>
             </div>
           ),
         )}
@@ -880,9 +887,11 @@ export default function App() {
             className="primary"
             onClick={async () => {
               if (!requireLogin()) return;
-              const payment = {
+              const payment: Donation = {
                 ...checkout,
                 date: new Date().toLocaleDateString("pt-BR"),
+                // Mesmo critério do backend: Pix real espera a ONG confirmar.
+                status: realPix ? "pendente" : "confirmada",
               };
               const targetKind = db.projects.some(
                 (p) => p.id === payment.target,
@@ -910,7 +919,8 @@ export default function App() {
           {realPix && (
             <p className="note">
               Clique depois de pagar no app do banco. A doação aparece no seu
-              histórico e no painel da ONG.
+              histórico e passa a contar na meta quando a ONG confirmar que o
+              Pix chegou.
             </p>
           )}
         </>
@@ -1001,7 +1011,7 @@ export default function App() {
           <p>{completedDonation.targetTitle || "Apoio à organização"}</p>
           <small>
             {receiptOrg?.pixKey
-              ? "Registrada · Pix direto para a ONG"
+              ? "Registrada · aguardando a ONG confirmar o Pix"
               : "Confirmada · Simulação"}
           </small>
         </div>
@@ -1351,10 +1361,13 @@ export default function App() {
           <ImpactStrip
             items={[
               [
-                money(mineDon.reduce((a, d) => a + d.amount, 0)),
+                money(mineConfirmed.reduce((a, d) => a + d.amount, 0)),
                 "Total doado",
               ],
-              [new Set(mineDon.map((d) => d.org)).size, "ONGs apoiadas"],
+              [
+                new Set(mineConfirmed.map((d) => d.org)).size,
+                "ONGs apoiadas",
+              ],
               [mineReg.length, "Voluntariados"],
             ]}
           />
@@ -1384,11 +1397,11 @@ export default function App() {
         <ImpactStrip
           items={[
             [
-              money(mineDon.reduce((a, d) => a + d.amount, 0)),
+              money(mineConfirmed.reduce((a, d) => a + d.amount, 0)),
               "Total doado",
             ],
-            [mineDon.length, "Doações"],
-            [new Set(mineDon.map((d) => d.org)).size, "ONGs apoiadas"],
+            [mineConfirmed.length, "Doações confirmadas"],
+            [new Set(mineConfirmed.map((d) => d.org)).size, "ONGs apoiadas"],
           ]}
         />
         <h2>Histórico de doações</h2>
@@ -1564,7 +1577,7 @@ export default function App() {
           db.orgs.filter((o) =>
             page === "favoritas"
               ? db.favorites.includes(o.id)
-              : mineDon.some((d) => d.org === o.id),
+              : mineConfirmed.some((d) => d.org === o.id),
           ),
         )}
       </>
@@ -1660,6 +1673,8 @@ export default function App() {
     );
   } else if (page === "painel") {
     const ds = db.donations.filter((d) => d.org === own!.id),
+      confirmed = ds.filter(isConfirmed),
+      pending = ds.filter((d) => d.status === "pendente").length,
       rs = db.registrations.filter((r) => r.org === own!.id);
     body = (
       <>
@@ -1668,12 +1683,26 @@ export default function App() {
           "Olá, " + own!.name + "!",
           "Cada conexão faz sua causa ir mais longe.",
         )}
+        {pending > 0 && (
+          <a className="pending-donations" href="#/recebidas">
+            <Heart size={18} />
+            <span>
+              <b>
+                {pending === 1
+                  ? "1 doação por Pix aguardando você"
+                  : pending + " doações por Pix aguardando você"}
+              </b>
+              Confira no extrato do banco e confirme o que chegou.
+            </span>
+            <ChevronRight size={16} />
+          </a>
+        )}
         {stats([
           [
-            money(ds.reduce((a, d) => a + d.amount, 0)),
+            money(confirmed.reduce((a, d) => a + d.amount, 0)),
             "Total recebido",
           ],
-          [ds.length, "Doações"],
+          [confirmed.length, "Doações"],
           [db.projects.filter((p) => p.org === own!.id).length, "Projetos"],
           [
             db.needs.filter((p) => p.org === own!.id).length,
@@ -1951,10 +1980,64 @@ export default function App() {
       </>
     );
   } else if (page === "recebidas") {
-    const ds = db.donations.filter((d) => d.org === own!.id);
+    const all = db.donations.filter((d) => d.org === own!.id),
+      ds = all.filter(isConfirmed),
+      pending = all.filter((d) => d.status === "pendente");
     body = (
       <>
         {title("Doações recebidas")}
+        {pending.length > 0 && (
+          <section className="pending-section">
+            <h2>Aguardando confirmação</h2>
+            <p className="note">
+              Procure cada Pix no extrato do banco da ONG, pelo nome e pelo
+              valor. Só as doações confirmadas contam na meta e nos totais.
+            </p>
+            <div className="responsive-card-grid">
+              {pending.map((d) => (
+                <div className="card pending-card" key={d.id}>
+                  <div className="between">
+                    <b>{d.donorName || "Doador"}</b>
+                    <b>{money(d.amount)}</b>
+                  </div>
+                  <p>{d.targetTitle || "Apoio à organização"}</p>
+                  <small>Pix informado em {d.date}</small>
+                  <div className="donation-actions">
+                    <button
+                      className="primary"
+                      onClick={() => {
+                        void run(
+                          () => repository.reviewDonation(d.id, "confirmada"),
+                          "Doação confirmada. O valor já conta na meta.",
+                        );
+                      }}
+                    >
+                      <Check size={16} />
+                      Recebi
+                    </button>
+                    <button
+                      className="secondary"
+                      onClick={() => {
+                        if (
+                          !window.confirm(
+                            "Marcar como não recebida? Quem doou será avisado para falar com a ONG. Isso não pode ser desfeito.",
+                          )
+                        )
+                          return;
+                        void run(
+                          () => repository.reviewDonation(d.id, "nao_recebida"),
+                          "Doação marcada como não recebida.",
+                        );
+                      }}
+                    >
+                      Não recebi
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
         {stats([
           [
             money(ds.reduce((a, d) => a + d.amount, 0)),
@@ -1982,7 +2065,8 @@ export default function App() {
             "Projetos apoiados",
           ],
         ])}
-        {history(ds)}
+        <h2>Histórico</h2>
+        {history(all)}
       </>
     );
   } else if (page === "assistente") {

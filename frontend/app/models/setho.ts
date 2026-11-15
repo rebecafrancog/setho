@@ -85,6 +85,18 @@ export interface Opportunity {
   available_slots?: number;
 }
 
+/**
+ * Situação da doação. Pix de verdade (ONG com chave Pix) começa "pendente"
+ * e só conta nos totais quando a ONG confirma que o dinheiro chegou.
+ */
+export type DonationStatus = 'pendente' | 'confirmada' | 'nao_recebida';
+
+export const donationStatusLabel: Record<DonationStatus, string> = {
+  pendente: 'Aguardando a ONG',
+  confirmada: 'Confirmada',
+  nao_recebida: 'Não recebida',
+};
+
 export interface Donation {
   id: string;
   org: string;
@@ -93,7 +105,13 @@ export interface Donation {
   date: string;
   target?: string;
   targetTitle?: string;
+  status: DonationStatus;
+  /** Nome de quem doou: só vem na lista da ONG que recebeu. */
+  donorName?: string;
 }
+
+/** Só doações confirmadas entram nos totais (arrecadado, total doado...). */
+export const isConfirmed = (d: Donation) => d.status === 'confirmada';
 
 export interface Registration {
   id: string;
@@ -109,7 +127,7 @@ export interface Registration {
 }
 
 /** Doação escolhida na tela "Doar", ainda esperando o Pix (sem data). */
-export type PendingDonation = Omit<Donation, 'date'>;
+export type PendingDonation = Omit<Donation, 'date' | 'status'>;
 
 export interface Notification {
   id: string;
