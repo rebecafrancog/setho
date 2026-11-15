@@ -42,6 +42,8 @@ import { donationStatusLabel, isConfirmed } from "./models/setho";
 import { errorMessage } from "./utils/errors";
 import { pixCopiaECola, tipoDaChavePix, erroNaChavePix } from "./utils/pix";
 import { PixQrCode } from "./components/pix/pix-qr-code";
+import { SlowHint } from "./components/common/slow-hint";
+import { Spinner } from "@/components/ui/spinner";
 import type { OngSignup } from "./services/repository";
 import { accountHome, allowedAccountRoute } from "./auth";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -93,6 +95,8 @@ export default function App() {
     [noticeType, setNoticeType] = useState("all"),
     [remember, setRemember] = useState(true),
     [checkout, setCheckout] = useState<PendingDonation | null>(null),
+    // Qual conta de demonstração está entrando (mostra o carregamento no botão).
+    [demoBusy, setDemoBusy] = useState<"" | "user" | "ong">(""),
     [completedDonation, setCompletedDonation] = useState<Donation | null>(
       null,
     );
@@ -228,7 +232,9 @@ export default function App() {
     go(accountHome(account.role));
   };
   // Contas de demonstração criadas pelo backend/seed.py.
-  const demo = async (role: string) => {
+  const demo = async (role: "user" | "ong") => {
+    if (demoBusy) return;
+    setDemoBusy(role);
     try {
       const account = await repository.login(
         role === "ong" ? "ong@setho.com" : "usuario@setho.com",
@@ -241,6 +247,8 @@ export default function App() {
         errorMessage(e, "Não foi possível entrar.") +
           " Rode python seed.py no backend para criar as contas de demonstração.",
       );
+    } finally {
+      setDemoBusy("");
     }
   };
   const stats = (items: StatItem[]) => (
@@ -1058,6 +1066,7 @@ export default function App() {
         <Form
           key={route}
           submit="Entrar"
+          busyText="Entrando…"
           fields={[
             field("email", "E-mail", "email"),
             field("password", "Senha", "password"),
@@ -1097,12 +1106,25 @@ export default function App() {
             <br />
             Senha: 123456
           </p>
-          <button className="secondary" onClick={() => demo("user")}>
-            Explorar como usuário
+          <button
+            className="secondary"
+            disabled={!!demoBusy}
+            aria-busy={demoBusy === "user"}
+            onClick={() => demo("user")}
+          >
+            {demoBusy === "user" && <Spinner aria-hidden="true" />}
+            {demoBusy === "user" ? "Entrando…" : "Explorar como usuário"}
           </button>
-          <button className="secondary" onClick={() => demo("ong")}>
-            Explorar como ONG
+          <button
+            className="secondary"
+            disabled={!!demoBusy}
+            aria-busy={demoBusy === "ong"}
+            onClick={() => demo("ong")}
+          >
+            {demoBusy === "ong" && <Spinner aria-hidden="true" />}
+            {demoBusy === "ong" ? "Entrando…" : "Explorar como ONG"}
           </button>
+          {demoBusy && <SlowHint />}
         </details>
       </>
     );
@@ -1113,6 +1135,7 @@ export default function App() {
         <Form
           key={route}
           submit="Criar conta"
+          busyText="Criando sua conta…"
           fields={[
             field("name", "Nome"),
             field("email", "E-mail", "email"),
@@ -1269,6 +1292,7 @@ export default function App() {
               : undefined
           }
           submit={step === 4 ? "Cadastrar ONG" : "Continuar"}
+          busyText={step === 4 ? "Cadastrando sua ONG…" : "Continuar"}
           onSubmit={async (v) => {
             const next = { ...draft, ...v };
             if (step === 1 && (next.cnpj ?? "").replace(/\D/g, "").length !== 14)

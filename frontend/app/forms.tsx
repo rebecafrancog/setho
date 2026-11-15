@@ -17,6 +17,8 @@ import {
   type EnderecoCep,
 } from "./utils/brasil";
 import { errorMessage } from "./utils/errors";
+import { Spinner } from "@/components/ui/spinner";
+import { SlowHint } from "./components/common/slow-hint";
 
 /** Opção de uma lista de escolha: texto simples ou valor + rótulo. */
 export type ChoiceOption<T extends string = string> =
@@ -185,6 +187,7 @@ export function Form({
   fields,
   initial = {},
   submit = "Salvar",
+  busyText = "Salvando…",
   onSubmit,
   beforeSubmit,
   below,
@@ -193,6 +196,8 @@ export function Form({
   /** Valores iniciais (ex.: os dados atuais da conta ou da ONG). */
   initial?: object;
   submit?: string;
+  /** Texto do botão enquanto espera a resposta, ex.: "Entrando…". */
+  busyText?: string;
   onSubmit: (values: FormValues) => Promise<void> | void;
   beforeSubmit?: ReactNode;
   below?: (
@@ -385,9 +390,17 @@ export function Form({
           {error}
         </p>
       )}
-      <button className="primary" disabled={busy}>
-        {busy ? "Salvando…" : submit}
+      <button className="primary" disabled={busy} aria-busy={busy}>
+        {busy ? (
+          <>
+            <Spinner aria-hidden="true" />
+            {busyText}
+          </>
+        ) : (
+          submit
+        )}
       </button>
+      {busy && <SlowHint />}
     </form>
   );
 }

@@ -5,8 +5,9 @@ GET /api/orgs?city=João Pessoa&category=Educação
 """
 
 from flask import Blueprint, jsonify, request
+from sqlalchemy.orm import selectinload
 
-from models import Need, Opportunity, Organization
+from models import Need, Opportunity, Organization, User
 
 feed_bp = Blueprint("feed", __name__, url_prefix="/api")
 
@@ -31,7 +32,15 @@ def get_organizations():
             Organization.name.ilike(like) | Organization.description.ilike(like)
         )
 
-    return jsonify([org.to_dict() for org in query.all()]), 200
+    orgs = query.all()
+    # O selo "Apoiador" vem da conta dona de cada ONG. Carregar todas essas
+    # contas numa consulta só evita uma ida ao banco por ONG no to_dict().
+    # A lista precisa ficar guardada numa variável: a sessão do SQLAlchemy só
+    # reaproveita objetos que ainda estão em uso.
+    donas = User.query.filter(User.id.in_({org.user_id for org in orgs})).all() if orgs else []
+    resposta = [org.to_dict() for org in orgs]
+    del donas
+    return jsonify(resposta), 200
 
 
 @feed_bp.route("/orgs/<int:org_id>", methods=["GET"])
@@ -50,7 +59,9 @@ def get_opportunities():
     org_id = request.args.get("org_id", type=int)
     day = request.args.get("date")
 
-    query = Opportunity.query.filter_by(status="Ativo")
+    # selectinload: busca as inscrições de todas as vagas numa consulta só
+    # (o to_dict() conta as inscrições para calcular as vagas livres).
+    query = Opportunity.query.options(selectinload(Opportunity.registrations)).filter_by(status="Ativo")
     if category:
         query = query.filter_by(category=category)
     if org_id:

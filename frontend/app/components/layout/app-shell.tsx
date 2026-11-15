@@ -7,6 +7,8 @@ import {Toaster} from '@/components/ui/sonner';
 import {accountHome} from '../../auth';
 import type {Account, Notification} from '../../models/setho';
 import type {LucideIcon} from 'lucide-react';
+import {Spinner} from '@/components/ui/spinner';
+import {SlowHint} from '../common/slow-hint';
 
 interface AppShellProps {
   user: Account | null;
@@ -71,7 +73,10 @@ export function AppShell({user, admin, ready, route, notifications, children}: A
     </header>
 
     <main>
-      {!ready ? <p>Preparando seu SETHO…</p> : <>
+      {!ready ? <div className="app-loading">
+        <p><Spinner aria-hidden="true"/>Preparando seu SETHO…</p>
+        <SlowHint/>
+      </div> : <>
         {route && <button className="back" onClick={historyBack}><ArrowLeft size={16}/>Voltar</button>}
         {children}
         <footer>

@@ -194,6 +194,13 @@ const empty: SethoDatabase = {
  */
 export const repository = {
   async load(remember = true): Promise<SethoDatabase> {
+    // Cada ida à API leva cerca de meio segundo (o servidor fica nos EUA e o
+    // banco em São Paulo). Por isso as chamadas saem juntas, e não em fila:
+    // a conta (/auth/me) é buscada junto com o catálogo, e depois os dados
+    // da conta (notificações, doações, inscrições...) também em paralelo.
+    const mePromise = getToken() ? api<ApiUser>("/auth/me") : null;
+    // Se o catálogo falhar antes, o erro da conta não fica "solto".
+    mePromise?.catch(() => undefined);
     try {
       const [orgs, needs, projects, opportunities] = await Promise.all([
         api<ApiOrg[]>("/api/orgs"),
@@ -210,40 +217,43 @@ export const repository = {
         opportunities: opportunities.map((o) => mapItem<Opportunity>(o)),
       };
 
-      if (!getToken()) return data;
+      if (!mePromise) return data;
 
       try {
-        const me = await api<ApiUser>("/auth/me");
-        data.session = mapUser(me, remember);
-        data.accounts = [data.session];
-        data.notifications = (await api<ApiNotification[]>("/api/me/notifications")).map(
-          mapNotice,
-        );
+        const me = await mePromise;
+        const session = mapUser(me, remember);
 
         if (me.role === "user") {
-          data.donations = (await api<ApiDonation[]>("/api/donations/me")).map(
-            mapDonation,
-          );
-          data.registrations = (await api<ApiRegistration[]>("/api/me/registrations")).map(
-            mapRegistration,
-          );
-          const favorites = await api<ApiOrg[]>("/api/me/favorites");
+          const [notices, donations, registrations, favorites] =
+            await Promise.all([
+              api<ApiNotification[]>("/api/me/notifications"),
+              api<ApiDonation[]>("/api/donations/me"),
+              api<ApiRegistration[]>("/api/me/registrations"),
+              api<ApiOrg[]>("/api/me/favorites"),
+            ]);
+          data.notifications = notices.map(mapNotice);
+          data.donations = donations.map(mapDonation);
+          data.registrations = registrations.map(mapRegistration);
           data.favorites = favorites.map((org) => sid(org.id));
         } else {
-          const own = await api<ApiOrg>("/api/ong/profile").catch(() => null);
+          const [notices, own, donations, registrations] = await Promise.all([
+            api<ApiNotification[]>("/api/me/notifications"),
+            api<ApiOrg>("/api/ong/profile").catch(() => null),
+            api<ApiDonation[]>("/api/ong/donations"),
+            api<ApiRegistration[]>("/api/ong/registrations"),
+          ]);
+          data.notifications = notices.map(mapNotice);
           if (own) {
             const mapped = mapOrg(own);
             if (!data.orgs.some((org) => org.id === mapped.id))
               data.orgs.push(mapped);
-            data.session.org = mapped.id;
+            session.org = mapped.id;
           }
-          data.donations = (await api<ApiDonation[]>("/api/ong/donations")).map(
-            mapDonation,
-          );
-          data.registrations = (await api<ApiRegistration[]>("/api/ong/registrations")).map(
-            mapRegistration,
-          );
+          data.donations = donations.map(mapDonation);
+          data.registrations = registrations.map(mapRegistration);
         }
+        data.session = session;
+        data.accounts = [session];
       } catch {
         clearToken();
         data.session = null;

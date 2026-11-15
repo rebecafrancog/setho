@@ -342,6 +342,26 @@
     margin: 0
 }
 
+/* Carregamento: ícone girando ao lado do texto do botão. */
+button[aria-busy="true"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: progress
+}
+
+.app-loading p:first-child {
+    display: flex;
+    align-items: center;
+    gap: 8px
+}
+
+.slow-hint {
+    font-size: 12px;
+    text-align: center
+}
+
 .status-encerrado {
     background: #ebebe5;
     color: #767970
