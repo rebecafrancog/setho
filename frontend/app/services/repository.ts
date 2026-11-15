@@ -300,6 +300,11 @@ export const repository = {
   },
 
   /** ONG: pede um texto ao Assistente de Escrita com IA (o LLM roda no backend). */
+  /** Ajuda da IA no cadastro da ONG (sem login): melhora ou corrige o texto de um campo. */
+  aiSignupHelp(request: {tarefa: 'melhorar' | 'revisar'; campo: string; texto: string; contexto: {nome?: string; causa?: string; cidade?: string; estado?: string}}) {
+    return api<AiResult>('/api/ong/ia/cadastro', {method: 'POST', body: JSON.stringify(request)});
+  },
+
   aiWrite(request: {tarefa: AiTask; texto: string; canal: AiChannel; tom: AiTone}) {
     return api<AiResult>('/api/ong/ia/escrever', {method: 'POST', body: JSON.stringify(request)});
   },

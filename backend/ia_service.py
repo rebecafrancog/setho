@@ -147,6 +147,74 @@ def montar_prompt(pedido: dict, org) -> str:
 
 
 def gerar_texto(pedido: dict, org) -> dict:
+    """Assistente da área da ONG (dados da ONG vêm do banco)."""
+    return _executar(montar_prompt(pedido, org))
+
+
+# ---------- Ajuda na escrita durante o CADASTRO da ONG ----------
+# Na tela "Cadastrar minha ONG" a conta ainda não existe: não há dados no
+# banco. O contexto vem do que a pessoa já preencheu nas etapas anteriores.
+
+CAMPOS_CADASTRO = {
+    "history": "Campo 'História' do perfil da ONG: 1 ou 2 parágrafos curtos contando como e por que a ONG começou e o que já faz.",
+    "description": "Campo 'Descrição' do perfil da ONG: 2 a 3 frases dizendo o que a ONG faz, para quem e onde. É o primeiro texto que doadores leem.",
+    "mission": "Campo 'Missão' da ONG: uma única frase, de até 30 palavras, começando por um verbo no infinitivo (ex.: 'Garantir...', 'Promover...').",
+    "mainNeeds": "Campo 'Principais necessidades' da ONG: lista curta, um item por linha começando com '- ', do que a ONG mais precisa (doações, voluntários, materiais).",
+}
+TAREFAS_CADASTRO = {
+    "melhorar": (
+        "Reescreva o texto abaixo no formato pedido, deixando-o claro, acolhedor e "
+        "convincente, sem mudar os fatos. Em 'alteracoes', explique as principais mudanças."
+    ),
+    "revisar": (
+        "Corrija ortografia, gramática, pontuação e concordância do texto abaixo, "
+        "mantendo o sentido e o estilo de quem escreveu. Em 'alteracoes', liste cada correção."
+    ),
+}
+LIMITE_TEXTO_CADASTRO = 1500
+
+
+def validar_pedido_cadastro(dados: dict) -> dict:
+    tarefa = dados.get("tarefa")
+    if tarefa not in TAREFAS_CADASTRO:
+        raise IAErro("Escolha melhorar ou revisar.", 400)
+    campo = dados.get("campo")
+    if campo not in CAMPOS_CADASTRO:
+        raise IAErro("Este campo não tem ajuda da IA.", 400)
+    texto = (dados.get("texto") or "").strip()
+    if len(texto) < 10:
+        raise IAErro("Escreva pelo menos uma frase para a IA melhorar.", 400)
+    if len(texto) > LIMITE_TEXTO_CADASTRO:
+        raise IAErro(f"O texto pode ter no máximo {LIMITE_TEXTO_CADASTRO} caracteres.", 400)
+    bruto = dados.get("contexto") if isinstance(dados.get("contexto"), dict) else {}
+    # Só os campos esperados, cortados: evita mandar textos enormes para a IA.
+    contexto = {k: str(bruto.get(k) or "").strip()[:150] for k in ("nome", "causa", "cidade", "estado")}
+    return {"tarefa": tarefa, "campo": campo, "texto": texto, "contexto": contexto}
+
+
+def montar_prompt_cadastro(pedido: dict) -> str:
+    c = pedido["contexto"]
+    local = " - ".join(v for v in (c["cidade"], c["estado"]) if v) or "não informada"
+    contexto = (
+        f"Nome: {c['nome'] or 'não informado'}\n"
+        f"Causa: {c['causa'] or 'não informada'}\n"
+        f"Cidade: {local}"
+    )
+    tarefa = pedido["tarefa"]
+    partes = [TAREFAS_CADASTRO[tarefa], "Tom desejado: acolhedor."]
+    if tarefa == "melhorar":  # na revisão o formato original é mantido
+        partes.append(CAMPOS_CADASTRO[pedido["campo"]])
+    partes.append(f"<dados_da_ong>\n{contexto}\n</dados_da_ong>")
+    partes.append(f"<texto_da_ong>\n{pedido['texto']}\n</texto_da_ong>")
+    return "\n\n".join(partes)
+
+
+def gerar_texto_cadastro(pedido: dict) -> dict:
+    return _executar(montar_prompt_cadastro(pedido))
+
+
+def _executar(prompt: str) -> dict:
+    """Envia o prompt ao Gemini e devolve {texto, alteracoes, dicas, modelo, uso}."""
     if not ia_configurada():
         raise IAErro(
             "O assistente de IA não está configurado. Adicione GEMINI_API_KEY em backend/.env.",
@@ -159,7 +227,7 @@ def gerar_texto(pedido: dict, org) -> dict:
     try:
         resposta = cliente.models.generate_content(
             model=MODELO,
-            contents=montar_prompt(pedido, org),
+            contents=prompt,
             config=types.GenerateContentConfig(
                 system_instruction=SISTEMA,
                 max_output_tokens=4096,

@@ -24,3 +24,18 @@
 /* Contato por WhatsApp (página da ONG e lista de inscritos) */
 .whatsapp-link{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .card .whatsapp-link{margin:4px 0}
+
+/* Ajuda da IA no cadastro da ONG */
+.ai-banner{display:flex;gap:10px;align-items:flex-start;background:#eef3e5;border:1px solid #cfdcc0;border-radius:12px;padding:12px 14px;margin:12px 0;color:#163e30}
+.ai-banner svg{flex:none;color:#11553b;margin-top:2px}
+.ai-banner p{margin:4px 0 0;font-size:13px;line-height:1.45}
+.field-ai{margin:-6px 0 14px}
+.field-ai-actions{display:flex;flex-wrap:wrap;gap:8px}
+.ai-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid #cfdcc0;background:#fff;color:#11553b;border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:600;cursor:pointer}
+.ai-chip:disabled{opacity:.5;cursor:not-allowed}
+.ai-chip.primary-chip{background:#11553b;border-color:#11553b;color:#fff}
+.field-ai-result{margin-top:8px;border:1px solid #cfdcc0;border-left:4px solid #11553b;border-radius:10px;background:#fbfcf8;padding:10px 12px}
+.field-ai-result>small{font-weight:700;color:#11553b;text-transform:uppercase;letter-spacing:.4px;font-size:11px}
+.field-ai-result>p{margin:6px 0 8px;white-space:pre-line}
+.field-ai-result details{font-size:12.5px;margin-bottom:8px}
+.field-ai-result details ul,.field-ai-tips{margin:6px 0 8px;padding-left:18px;font-size:12.5px;color:#41594b}
