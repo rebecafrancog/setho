@@ -19,6 +19,13 @@ import type {
   Registration,
 } from "./models/setho";
 export const donationCode = "SETHO-DEMONSTRACAO-SEM-VALOR-DE-PAGAMENTO";
+/** "João Pessoa/PB": com ONGs do Brasil inteiro, o estado evita confusão
+ * entre cidades de mesmo nome (há "São José" em vários estados). */
+export const cityOf = (org: Pick<Organization, "city" | "state">) =>
+  org.city + (org.state ? "/" + org.state : "");
+/** "Mangabeira · João Pessoa/PB" (o bairro só aparece se existir). */
+const placeOf = (org: Organization) =>
+  (org.district ? org.district + " · " : "") + cityOf(org);
 export function CauseBadge({ children }: { children: ReactNode }) {
   return <span className="cause-badge">{children}</span>;
 }
@@ -48,8 +55,7 @@ export function OrganizationIdentity({
         <h3>{org.name}</h3>
         <p>
           <MapPin size={12} />
-          {org.city}
-          {org.district ? " · " + org.district : ""}
+          {placeOf(org)}
         </p>
         <div className="badge-row">
           <CauseBadge>{org.category}</CauseBadge>
@@ -81,7 +87,7 @@ export function OrganizationCard({
           <h3>{org.name}</h3>
           <p>
             <MapPin size={12} />
-            {org.city} · {org.district}
+            {placeOf(org)}
           </p>
           <div className="badge-row">
             <CauseBadge>{org.category}</CauseBadge>
@@ -151,7 +157,7 @@ export function OpportunityCard({
             <>
               <p>
                 <MapPin size={12} />
-                {org?.city}
+                {org ? cityOf(org) : ""}
               </p>
               <p>
                 <HandHeart size={12} />

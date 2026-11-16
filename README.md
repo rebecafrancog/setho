@@ -15,7 +15,7 @@ O SETHO reúne os dois lados num só lugar e dá às ONGs uma ferramenta de IA p
 ## Funcionalidades
 
 **Para quem quer ajudar (conta de usuário)**
-- Buscar ONGs por cidade, bairro e causa, e favoritar as preferidas.
+- Buscar ONGs do **Brasil inteiro** por estado, cidade, bairro e causa (começa pelo estado de quem está logado), e favoritar as preferidas.
 - Falar com a ONG pelo **WhatsApp** direto da página dela.
 - Ver necessidades e projetos com meta e barra de progresso, e doar por **Pix direto para a ONG** (QR Code e copia e cola gerados com a chave Pix dela). ONGs sem chave Pix mostram um Pix **demonstrativo**, sem cobrança real.
 - Encontrar vagas de voluntariado e se inscrever.
@@ -57,7 +57,7 @@ O frontend conversa com o backend e, para o CEP, com o ViaCEP (API pública, sem
 | Banco de dados | PostgreSQL no Supabase (SQLite em memória nos testes e na demonstração) | [`backend/migrations/`](backend/migrations/) |
 | IA | Gemini (`gemini-3.5-flash-lite`) via SDK `google-genai` | [`backend/ia_service.py`](backend/ia_service.py) |
 | E-mail | Gmail (SMTP) e Brevo (API) | [`backend/email_service.py`](backend/email_service.py) |
-| Testes | pytest (118 testes) | [`backend/tests/`](backend/tests/) |
+| Testes | pytest (121 testes) | [`backend/tests/`](backend/tests/) |
 
 ## Inteligência Artificial
 
@@ -191,7 +191,7 @@ cd backend
 .\venv\Scripts\python.exe -m pytest
 ```
 
-São 118 testes, que rodam num banco temporário, sem tocar no Supabase, sem enviar e-mails e sem chamar a IA (essas partes são substituídas por *mocks*):
+São 121 testes, que rodam num banco temporário, sem tocar no Supabase, sem enviar e-mails e sem chamar a IA (essas partes são substituídas por *mocks*):
 
 | Arquivo | O que verifica |
 | --- | --- |
@@ -203,6 +203,7 @@ São 118 testes, que rodam num banco temporário, sem tocar no Supabase, sem env
 | `test_ia_cadastro.py` | Ajuda da IA no cadastro: formato de cada campo, validação e limite de uso |
 | `test_apoiador.py` | Selo Apoiador SETHO |
 | `test_pix.py` | Chave Pix da ONG: os 5 formatos do Banco Central, CPF/CNPJ com dígito verificador, cadastro e edição |
+| `test_alcance_nacional.py` | Aviso de vaga nova só para quem é do mesmo estado da ONG |
 | `test_confirmacao_doacao.py` | Doação por Pix fica pendente até a ONG confirmar; só confirmadas somam na meta; só a ONG dona confirma |
 | `test_config.py` | Configuração do banco |
 | `test_producao.py` | CORS e IP real atrás do proxy (Render) |

@@ -65,7 +65,7 @@ import { AppShell } from "./components/layout/app-shell";
 import { WritingAssistant } from "./components/ai/writing-assistant";
 import { FieldAssistant } from "./components/ai/field-assistant";
 import { PasswordRecovery } from "./components/auth/password-recovery";
-import { formatarTelefone, linkWhatsApp } from "./utils/brasil";
+import { ESTADOS, formatarTelefone, linkWhatsApp } from "./utils/brasil";
 /** Ícone, texto e rota: itens de menus e atalhos. */
 type IconLink = [Icon: LucideIcon, text: string, route: string];
 type ItemType = "needs" | "projects" | "opportunities";
@@ -84,6 +84,9 @@ export default function App() {
   const [db, setDb] = useState<SethoDatabase>(seed),
     [ready, setReady] = useState(false),
     [query, setQuery] = useState(""),
+    // Estado (UF) do filtro. "" = a pessoa ainda não escolheu: usa o estado
+    // dela (ver ufAtivo). "all" = Todo o Brasil.
+    [uf, setUf] = useState(""),
     [city, setCity] = useState("all"),
     [district, setDistrict] = useState("all"),
     [cat, setCat] = useState("all"),
@@ -123,6 +126,7 @@ export default function App() {
   if (filterRoute !== route) {
     setFilterRoute(route);
     setQuery("");
+    setUf("");
     setCity("all");
     setDistrict("all");
     setCat("all");
@@ -188,6 +192,15 @@ export default function App() {
     admin = user?.role === "ong",
     own = db.orgs.find((o) => o.id === user?.org),
     [page, id, arg] = route.split("/");
+  // Sem escolha no filtro, mostra as ONGs do estado de quem está logado,
+  // desde que exista alguma ONG lá (senão a lista viria vazia).
+  const ufDaPessoa =
+    user?.state && db.orgs.some((o) => o.state === user.state)
+      ? user.state
+      : "all";
+  const ufAtivo = uf || ufDaPessoa;
+  const nomeDoEstado = (sigla: string) =>
+    ESTADOS.find((e) => e.sigla === sigla)?.nome || sigla;
   const org = db.orgs.find((o) => o.id === id),
     orgName = (id: string) =>
       db.orgs.find((o) => o.id === id)?.name || "ONG";
@@ -371,6 +384,23 @@ export default function App() {
       </label>
       <div className="filter-grid">
         <Choice
+          label="Estado"
+          value={ufAtivo}
+          onChange={(v: string) => {
+            setUf(v);
+            setCity("all");
+            setDistrict("all");
+          }}
+          options={[
+            { value: "all", label: "Todo o Brasil" },
+            ...Array.from(
+              new Set(db.orgs.map((o) => o.state).filter((s) => !!s)),
+            )
+              .sort()
+              .map((s) => ({ value: s!, label: nomeDoEstado(s!) })),
+          ]}
+        />
+        <Choice
           label="Cidade"
           value={city}
           onChange={(v: string) => {
@@ -379,7 +409,13 @@ export default function App() {
           }}
           options={[
             { value: "all", label: "Cidade" },
-            ...Array.from(new Set(db.orgs.map((o) => o.city))),
+            ...Array.from(
+              new Set(
+                db.orgs
+                  .filter((o) => ufAtivo === "all" || o.state === ufAtivo)
+                  .map((o) => o.city),
+              ),
+            ).sort((a, b) => a.localeCompare(b, "pt-BR")),
           ]}
         />
         <Choice
@@ -391,8 +427,13 @@ export default function App() {
             ...Array.from(
               new Set(
                 db.orgs
-                  .filter((o) => city === "all" || o.city === city)
-                  .map((o) => o.district),
+                  .filter(
+                    (o) =>
+                      (ufAtivo === "all" || o.state === ufAtivo) &&
+                      (city === "all" || o.city === city),
+                  )
+                  .map((o) => o.district)
+                  .filter((d) => !!d),
               ),
             ),
           ]}
@@ -427,7 +468,14 @@ export default function App() {
           ]}
         />
       )}
+      {ufAtivo !== "all" && !uf && (
+        <p className="note filter-hint">
+          Mostrando o que há em {nomeDoEstado(ufAtivo)}, onde você mora.
+          Escolha <b>Todo o Brasil</b> no filtro de estado para ver tudo.
+        </p>
+      )}
       {(query ||
+        ufAtivo !== "all" ||
         city !== "all" ||
         district !== "all" ||
         cat !== "all" ||
@@ -436,6 +484,7 @@ export default function App() {
           className="text-button"
           onClick={() => {
             setQuery("");
+            setUf("all");
             setCity("all");
             setDistrict("all");
             setCat("all");
@@ -449,6 +498,7 @@ export default function App() {
   );
   const match = (o?: Partial<Organization>) =>
     !!o &&
+    (ufAtivo === "all" || o.state === ufAtivo) &&
     (city === "all" || o.city === city) &&
     (district === "all" || o.district === district) &&
     (cat === "all" || o.category === cat);
@@ -1403,7 +1453,16 @@ export default function App() {
               Ver todas <ChevronRight size={14} />
             </a>
           </div>
-          {cards(db.orgs.slice(0, 2), true)}
+          {cards(
+            [...db.orgs]
+              .sort(
+                (a, b) =>
+                  Number(b.state === user!.state) -
+                  Number(a.state === user!.state),
+              )
+              .slice(0, 2),
+            true,
+          )}
         </section>
         <section>
           <div className="section-heading">

@@ -130,8 +130,14 @@ def create_opportunity():
         requirements=data.get("requirements", ""),
     )
     db.session.add(opportunity)
-    for user in User.query.filter_by(role="user").all():
-        add_notification(f"Nova oportunidade: {opportunity.title}", user_id=user.id)
+    # Avisa quem mora no mesmo estado da ONG: com ONGs do Brasil inteiro,
+    # avisar todo mundo de toda vaga viraria barulho. Contas antigas sem
+    # estado cadastrado continuam recebendo (não dá para saber onde moram).
+    interessados = User.query.filter_by(role="user")
+    if org.state:
+        interessados = interessados.filter((User.state == org.state) | (User.state.is_(None)))
+    for user in interessados.all():
+        add_notification(f"Nova oportunidade em {org.city}: {opportunity.title}", user_id=user.id)
     db.session.commit()
     return jsonify({"message": "Vaga publicada com sucesso", "opportunity": opportunity.to_dict()}), 201
 
