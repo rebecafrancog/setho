@@ -1859,9 +1859,28 @@ export default function App() {
     body = (
       <>
         {title("Editar minha ONG")}
+        <div className="ai-banner">
+          <Sparkles size={20} />
+          <div>
+            <b>A IA ajuda você a escrever</b>
+            <p>
+              Nos campos <b>História</b>, <b>Descrição</b>, <b>Missão</b> e{" "}
+              <b>Principais necessidades</b>, use <b>Melhorar com IA</b> para
+              deixar o texto mais claro e atrativo, ou <b>Corrigir erros</b>{" "}
+              para revisar a ortografia. A IA usa o nome, a causa e a cidade da
+              sua ONG. Você decide se usa a sugestão, e nada muda até clicar em{" "}
+              <b>Salvar</b>.
+            </p>
+          </div>
+        </div>
         <Form
           key={route}
           initial={own}
+          below={(f, valor, alterar) =>
+            ["history", "description", "mission", "mainNeeds"].includes(
+              f.key,
+            ) && <FieldAssistant campo={f.key} texto={valor} onUse={alterar} />
+          }
           fields={[
             field("name", "Nome da ONG"),
             field("phone", "WhatsApp para contato", "tel"),

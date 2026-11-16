@@ -499,6 +499,19 @@ export const repository = {
     });
   },
 
+  /** ONG logada: a mesma ajuda por campo, na tela "Editar minha ONG".
+   *  O nome, a causa e a cidade da ONG a API pega do banco. */
+  aiProfileHelp(request: {
+    tarefa: "melhorar" | "revisar";
+    campo: string;
+    texto: string;
+  }) {
+    return api<AiResult>("/api/ong/ia/campo", {
+      method: "POST",
+      body: JSON.stringify(request),
+    });
+  },
+
   aiWrite(request: {
     tarefa: AiTask;
     texto: string;

@@ -23,7 +23,7 @@ O SETHO reúne os dois lados num só lugar e dá às ONGs uma ferramenta de IA p
 
 **Para ONGs (conta de ONG)**
 - Cadastro da ONG em 4 etapas, com **ajuda da IA** para escrever história, descrição, missão e principais necessidades.
-- Edição do perfil (logo, capa, missão, história, principais necessidades e **chave Pix** para receber doações direto na conta da ONG).
+- Edição do perfil (logo, capa, missão, história, principais necessidades e **chave Pix** para receber doações direto na conta da ONG), com **ajuda da IA** para melhorar ou corrigir os textos.
 - Publicar e editar necessidades, projetos e vagas.
 - Ver doações recebidas e voluntários inscritos (com o WhatsApp de cada um), e atualizar o status de cada inscrição.
 - **Confirmar as doações por Pix**: a ONG confere o extrato do banco e marca cada Pix como recebido ou não recebido. Só as doações confirmadas contam na meta e nos totais.
@@ -57,7 +57,7 @@ O frontend conversa com o backend e, para o CEP, com o ViaCEP (API pública, sem
 | Banco de dados | PostgreSQL no Supabase (SQLite em memória nos testes e na demonstração) | [`backend/migrations/`](backend/migrations/) |
 | IA | Gemini (`gemini-3.5-flash-lite`) via SDK `google-genai` | [`backend/ia_service.py`](backend/ia_service.py) |
 | E-mail | Gmail (SMTP) e Brevo (API) | [`backend/email_service.py`](backend/email_service.py) |
-| Testes | pytest (121 testes) | [`backend/tests/`](backend/tests/) |
+| Testes | pytest (131 testes) | [`backend/tests/`](backend/tests/) |
 
 ## Inteligência Artificial
 
@@ -65,8 +65,8 @@ O frontend conversa com o backend e, para o CEP, com o ViaCEP (API pública, sem
 | --- | --- |
 | Qual recurso? | Um modelo de linguagem (LLM): Gemini, do Google |
 | Qual problema? | ONGs pequenas não têm quem escreva sua comunicação; textos com erros ou pouco atrativos atraem menos doadores e voluntários |
-| O que a IA faz? | No **painel da ONG**: **divulgar** (cria post para Instagram, WhatsApp ou site), **revisar** (corrige e explica cada correção) e **melhorar** (reescreve com mais clareza). No **cadastro da ONG**: melhora ou corrige história, descrição, missão e necessidades, cada uma no seu formato |
-| Como é integrada? | Rotas `POST /api/ong/ia/escrever` (ONG logada) e `POST /api/ong/ia/cadastro` (sem login, limitada a 10 pedidos por hora) → `ia_service.py` monta o pedido e chama o Gemini → a resposta volta para a tela |
+| O que a IA faz? | No **painel da ONG**: **divulgar** (cria post para Instagram, WhatsApp ou site), **revisar** (corrige e explica cada correção) e **melhorar** (reescreve com mais clareza). No **cadastro da ONG** e em **Editar minha ONG**: melhora ou corrige história, descrição, missão e necessidades, cada uma no seu formato |
+| Como é integrada? | Rotas `POST /api/ong/ia/escrever` (ONG logada), `POST /api/ong/ia/campo` (ONG logada, na tela Editar minha ONG, limitada a 30 pedidos por hora por ONG) e `POST /api/ong/ia/cadastro` (sem login, limitada a 10 pedidos por hora) → `ia_service.py` monta o pedido e chama o Gemini → a resposta volta para a tela |
 | Resultado | Texto pronto para copiar, lista de alterações (antes, depois e motivo) e até 3 dicas de divulgação |
 
 Técnicas usadas:
@@ -191,7 +191,7 @@ cd backend
 .\venv\Scripts\python.exe -m pytest
 ```
 
-São 121 testes, que rodam num banco temporário, sem tocar no Supabase, sem enviar e-mails e sem chamar a IA (essas partes são substituídas por *mocks*):
+São 131 testes, que rodam num banco temporário, sem tocar no Supabase, sem enviar e-mails e sem chamar a IA (essas partes são substituídas por *mocks*):
 
 | Arquivo | O que verifica |
 | --- | --- |
@@ -201,6 +201,7 @@ São 121 testes, que rodam num banco temporário, sem tocar no Supabase, sem env
 | `test_validacao.py` | Regras de negócio dos cadastros da ONG |
 | `test_endereco_contato.py` | Estado, CEP, WhatsApp e principais necessidades; privacidade do telefone |
 | `test_ia_cadastro.py` | Ajuda da IA no cadastro: formato de cada campo, validação e limite de uso |
+| `test_ia_perfil.py` | Ajuda da IA em Editar minha ONG: só ONG logada, contexto vindo do banco, limite por ONG |
 | `test_apoiador.py` | Selo Apoiador SETHO |
 | `test_pix.py` | Chave Pix da ONG: os 5 formatos do Banco Central, CPF/CNPJ com dígito verificador, cadastro e edição |
 | `test_alcance_nacional.py` | Aviso de vaga nova só para quem é do mesmo estado da ONG |
