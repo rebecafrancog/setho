@@ -33,6 +33,7 @@ type ApiUser = {
   notifications?: boolean;
   supporter?: boolean;
   cpfMascarado?: string | null;
+  isAdmin?: boolean;
 };
 
 type ApiOrg = Omit<Organization, "id" | "user_id"> & {
@@ -74,6 +75,25 @@ type ApiNotification = {
 };
 
 type AuthPayload = { access_token: string; user: ApiUser };
+
+/** Pedido do selo "Apoiador SETHO" (o e-mail é o usado no Apoia.se). */
+export type SupporterRequestInfo = {
+  id: number;
+  apoiaEmail: string;
+  status: "pendente" | "aprovado" | "recusado";
+  date: string;
+  /** Só na área da equipe: de quem é o pedido. */
+  account?: AdminAccount;
+};
+
+/** Conta como a equipe SETHO vê na busca (nome da ONG, se for ONG). */
+export type AdminAccount = {
+  id: number;
+  name: string;
+  email: string;
+  role: AccountRole;
+  supporter: boolean;
+};
 
 /** Dados que o formulário de cadastro da ONG envia (as 4 etapas juntas). */
 export type OngSignup = {
@@ -130,6 +150,7 @@ function mapUser(user: ApiUser, remember = true): Account {
     notifications: user.notifications !== false,
     supporter: user.supporter === true,
     cpfMascarado: user.cpfMascarado ?? undefined,
+    isAdmin: user.isAdmin === true,
   };
 }
 
@@ -376,6 +397,51 @@ export const repository = {
     return api<{ cnpj: string; disponivel: boolean }>("/auth/cnpj-disponivel", {
       method: "POST",
       body: JSON.stringify({ cnpj }),
+    });
+  },
+
+  // ------------------------------------------------------------------
+  // Selo "Apoiador SETHO"
+  // ------------------------------------------------------------------
+
+  /** O último pedido de selo desta conta (null se nunca pediu). */
+  supporterRequest() {
+    return api<SupporterRequestInfo | null>("/api/apoio/pedido");
+  },
+
+  /** "Já apoiei no Apoia.se com este e-mail": cria um pedido de selo. */
+  requestSupporter(email: string) {
+    return api<SupporterRequestInfo>("/api/apoio/pedido", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+  },
+
+  /** Equipe: pedidos de selo esperando análise. */
+  adminRequests() {
+    return api<SupporterRequestInfo[]>("/api/admin/pedidos");
+  },
+
+  /** Equipe: aprova (dá o selo) ou recusa um pedido. */
+  reviewSupporterRequest(id: number, status: "aprovado" | "recusado") {
+    return api(`/api/admin/pedidos/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ status }),
+    });
+  },
+
+  /** Equipe: busca contas por e-mail, nome da pessoa ou nome da ONG. */
+  adminSearchAccounts(busca: string) {
+    return api<AdminAccount[]>(
+      "/api/admin/contas?busca=" + encodeURIComponent(busca.trim()),
+    );
+  },
+
+  /** Equipe: dá ou tira o selo de uma conta. */
+  adminSetSupporter(id: number, supporter: boolean) {
+    return api(`/api/admin/contas/${id}/selo`, {
+      method: "PUT",
+      body: JSON.stringify({ supporter }),
     });
   },
 

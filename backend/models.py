@@ -46,6 +46,9 @@ class User(db.Model):
     # da plataforma (campanha no Apoia.se). Marcado só pela equipe, com o
     # comando "flask --app app apoiador <email>"; ninguém altera pela API.
     supporter = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    # Equipe SETHO: pode aprovar pedidos de selo e dar/tirar o selo de qualquer
+    # conta pela "Área da equipe". Só muda pelo comando `flask --app app admin`.
+    is_admin = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -66,6 +69,7 @@ class User(db.Model):
             "photo": self.photo,
             "notifications": self.notifications_enabled,
             "supporter": bool(self.supporter),
+            "isAdmin": bool(self.is_admin),
             # Só os 5 últimos números aparecem: "***.***.247-25".
             "cpfMascarado": f"***.***.{self.cpf[6:9]}-{self.cpf[9:]}" if self.cpf else None,
         }
@@ -337,6 +341,45 @@ class Favorite(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     org_id = db.Column(db.Integer, db.ForeignKey("organizations.id"), nullable=False)
+
+
+# Pedido do selo "Apoiador SETHO": a pessoa diz que apoiou no Apoia.se e
+# informa o e-mail usado lá; a equipe confere e aprova ou recusa.
+PEDIDO_PENDENTE = "pendente"
+PEDIDO_APROVADO = "aprovado"
+PEDIDO_RECUSADO = "recusado"
+
+
+class SupporterRequest(db.Model):
+    __tablename__ = "supporter_requests"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    # E-mail usado no Apoia.se (pode ser diferente do e-mail de login).
+    apoia_email = db.Column(db.String(120), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default=PEDIDO_PENDENTE, server_default=PEDIDO_PENDENTE)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+
+    user = db.relationship("User")
+
+    def to_dict(self, para_equipe=False):
+        dados = {
+            "id": self.id,
+            "apoiaEmail": self.apoia_email,
+            "status": self.status,
+            "date": self.created_at.strftime("%d/%m/%Y") if self.created_at else None,
+        }
+        if para_equipe and self.user:
+            org = Organization.query.filter_by(user_id=self.user.id).first()
+            dados["account"] = {
+                "id": self.user.id,
+                "name": org.name if org else self.user.name,
+                "email": self.user.email,
+                "role": self.user.role,
+                "supporter": bool(self.user.supporter),
+            }
+        return dados
 
 
 class PasswordResetToken(db.Model):

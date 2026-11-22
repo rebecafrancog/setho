@@ -28,6 +28,8 @@ export interface Account {
    * completo nunca sai da API (LGPD). Vazio em contas de ONG e antigas.
    */
   cpfMascarado?: string;
+  /** Equipe SETHO: vê a "Área da equipe" (aprovar pedidos de selo). */
+  isAdmin?: boolean;
 }
 
 export interface Organization {

@@ -33,7 +33,7 @@ O SETHO reúne os dois lados num só lugar e dá às ONGs uma ferramenta de IA p
 - Cadastro, login, edição de perfil e troca de senha. Voluntários se cadastram com **CPF** e ONGs com **CNPJ**: os dígitos verificadores são conferidos e o mesmo documento não pode ser usado em dois cadastros.
 - **Endereço pelo CEP**: ao digitar o CEP, estado, cidade, bairro e endereço são preenchidos pelo [ViaCEP](https://viacep.com.br).
 - **Recuperação de senha** por código enviado por e-mail.
-- Selo **Apoiador SETHO** para quem apoia a manutenção da plataforma ([apoia.se/setho](https://apoia.se/setho)).
+- Selo **Apoiador SETHO** para quem apoia a manutenção da plataforma ([apoia.se/setho](https://apoia.se/setho)): na página **Seja Apoiador SETHO**, a pessoa informa o e-mail usado no Apoia.se e a equipe aprova o pedido pela **Área da equipe SETHO**, que também dá ou tira o selo de qualquer conta.
 - Layout responsivo para celular e computador.
 
 ## Arquitetura
@@ -57,7 +57,7 @@ O frontend conversa com o backend e, para o CEP, com o ViaCEP (API pública, sem
 | Banco de dados | PostgreSQL no Supabase (SQLite em memória nos testes e na demonstração) | [`backend/migrations/`](backend/migrations/) |
 | IA | Gemini (`gemini-3.5-flash-lite`) via SDK `google-genai` | [`backend/ia_service.py`](backend/ia_service.py) |
 | E-mail | Gmail (SMTP) e Brevo (API) | [`backend/email_service.py`](backend/email_service.py) |
-| Testes | pytest (151 testes) | [`backend/tests/`](backend/tests/) |
+| Testes | pytest (164 testes) | [`backend/tests/`](backend/tests/) |
 
 ## Inteligência Artificial
 
@@ -191,7 +191,7 @@ cd backend
 .\venv\Scripts\python.exe -m pytest
 ```
 
-São 151 testes, que rodam num banco temporário, sem tocar no Supabase, sem enviar e-mails e sem chamar a IA (essas partes são substituídas por *mocks*):
+São 164 testes, que rodam num banco temporário, sem tocar no Supabase, sem enviar e-mails e sem chamar a IA (essas partes são substituídas por *mocks*):
 
 | Arquivo | O que verifica |
 | --- | --- |
@@ -206,6 +206,7 @@ São 151 testes, que rodam num banco temporário, sem tocar no Supabase, sem env
 | `test_pix.py` | Chave Pix da ONG: os 5 formatos do Banco Central, CPF/CNPJ com dígito verificador, cadastro e edição |
 | `test_alcance_nacional.py` | Aviso de vaga nova só para quem é do mesmo estado da ONG |
 | `test_documentos.py` | CPF (voluntário) e CNPJ (ONG): dígitos verificadores, documento único, CPF mascarado e sem troca depois |
+| `test_selo_equipe.py` | Pedido do selo, área da equipe fechada para os outros, aprovar/recusar, dar/tirar o selo, comando `admin` |
 | `test_confirmacao_doacao.py` | Doação por Pix fica pendente até a ONG confirmar; só confirmadas somam na meta; só a ONG dona confirma |
 | `test_config.py` | Configuração do banco |
 | `test_producao.py` | CORS e IP real atrás do proxy (Render) |
@@ -226,7 +227,7 @@ São 151 testes, que rodam num banco temporário, sem tocar no Supabase, sem env
 ```
 setho_project/
 ├── backend/
-│   ├── app.py               # cria o app Flask, registra rotas e o comando "apoiador"
+│   ├── app.py               # cria o app Flask, registra rotas e os comandos "apoiador" e "admin"
 │   ├── config.py            # lê e valida o .env
 │   ├── models.py            # tabelas do banco (SQLAlchemy)
 │   ├── authz.py             # token JWT e permissões
@@ -250,7 +251,7 @@ setho_project/
 ## Limitações e próximos passos
 
 - O Pix vai direto para a ONG e a **confirmação é manual**: a ONG confere o extrato e confirma cada doação no painel. Próximo passo: integrar um meio de pagamento com aviso automático (webhook), para confirmar sem depender da ONG.
-- O selo Apoiador SETHO é dado **manualmente** pela equipe (`flask --app app apoiador <email>`): integrar com a API do Apoia.se.
+- O selo Apoiador SETHO é **conferido pela equipe** na Área da equipe SETHO (o SETHO não consulta o Apoia.se): próximo passo, aprovar automaticamente pela API do Apoia.se. Para colocar uma conta na equipe: `flask --app app admin <email>` (uma vez, com o `.env` apontando para o banco).
 - O bloqueio de login fica na memória do servidor: em produção, guardar em Redis ou no banco.
 - Publicar o sistema na internet (hospedagem do frontend e do backend).
 

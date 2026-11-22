@@ -20,6 +20,8 @@ import {
   Copy,
   Sparkles,
   MessageCircle,
+  BadgeCheck,
+  ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -43,6 +45,8 @@ import { errorMessage } from "./utils/errors";
 import { pixCopiaECola, tipoDaChavePix, erroNaChavePix } from "./utils/pix";
 import { PixQrCode } from "./components/pix/pix-qr-code";
 import { SlowHint } from "./components/common/slow-hint";
+import { SupporterPage } from "./components/apoio/supporter-page";
+import { AdminPanel } from "./components/admin/admin-panel";
 import { Spinner } from "@/components/ui/spinner";
 import type { OngSignup } from "./services/repository";
 import { accountHome, allowedAccountRoute } from "./auth";
@@ -215,6 +219,7 @@ export default function App() {
           "cadastro-ong",
           "recuperar",
           "tenho-ong",
+          "apoiar",
         ].includes(location.hash.replace(/^#\/?/, "").split("/")[0])
       )
         go("entrar");
@@ -541,6 +546,7 @@ export default function App() {
     "cadastro-ong",
     "recuperar",
     "tenho-ong",
+    "apoiar",
   ];
   if (!user && !publicPages.includes(page)) {
     body = (
@@ -1405,6 +1411,20 @@ export default function App() {
         {link("cadastro", "Criar conta", "secondary")}
       </div>
     );
+  } else if (page === "apoiar") {
+    body = <SupporterPage key={user?.id ?? "anon"} user={user} onChange={() => void refresh()} />;
+  } else if (page === "admin") {
+    body = user!.isAdmin ? (
+      <AdminPanel />
+    ) : (
+      <>
+        {title(
+          "Área restrita",
+          "Esta área é só para a equipe que mantém o SETHO.",
+        )}
+        {link("perfil", "Voltar ao perfil")}
+      </>
+    );
   } else if (page === "inicio") {
     body = (
       <>
@@ -1553,6 +1573,11 @@ export default function App() {
           [Sprout, "Meus voluntariados", "meus-voluntariados"],
           [Building2, "ONGs apoiadas", "apoiadas"],
         ];
+    // Quem ainda não tem o selo vê o convite; a equipe vê a área dela.
+    if (!user!.supporter)
+      rows.push([BadgeCheck, "Seja Apoiador SETHO", "apoiar"]);
+    if (user!.isAdmin)
+      rows.push([ShieldCheck, "Área da equipe SETHO", "admin"]);
     body = (
       <>
         {title("Meu perfil")}

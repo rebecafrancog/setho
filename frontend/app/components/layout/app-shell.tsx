@@ -83,7 +83,7 @@ export function AppShell({user, admin, ready, route, notifications, children}: A
           <span>SETHO · juntos por um futuro melhor</span>
           {showSupport(route) && <p className="footer-support">
             O SETHO é mantido por estudantes. Gostou?{' '}
-            <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">Apoie o projeto</a>.
+            <a href="#/apoiar">Seja Apoiador SETHO</a>.
             {' '}O apoio vai para a manutenção da plataforma, não para as ONGs.
           </p>}
         </footer>
@@ -102,13 +102,13 @@ export function AppShell({user, admin, ready, route, notifications, children}: A
 
 // Link do "Apoie o projeto" no rodapé: campanha da equipe no Apoia.se.
 // Pode ser trocado sem mexer no código com NEXT_PUBLIC_APOIO_URL=... no .env.local.
-const SUPPORT_URL = process.env.NEXT_PUBLIC_APOIO_URL || 'https://apoia.se/setho';
+export const SUPPORT_URL = process.env.NEXT_PUBLIC_APOIO_URL || 'https://apoia.se/setho';
 
 // O aviso de apoio NÃO aparece no fluxo de doação, para ninguém confundir
 // o apoio à plataforma com a doação para a ONG.
 function showSupport(route: string) {
   const page = route.split('/')[0];
-  return !['doar', 'pix', 'sucesso'].includes(page);
+  return !['doar', 'pix', 'sucesso', 'apoiar', 'admin'].includes(page);
 }
 
 function historyBack() {

@@ -362,6 +362,50 @@ button[aria-busy="true"] {
     text-align: center
 }
 
+/* Página "Seja Apoiador SETHO" e área da equipe. */
+.supporter-explain .supporter-badge {
+    vertical-align: middle
+}
+
+.supporter-steps {
+    margin: 12px 0 16px;
+    padding-left: 20px;
+    line-height: 1.7
+}
+
+.supporter-thanks,
+.supporter-pending {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 14px;
+    border-radius: 10px;
+    background: #edf3e4;
+    color: #2f5d35
+}
+
+.supporter-pending {
+    background: #fdf6e7;
+    color: #6b4a00
+}
+
+.admin-search {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+    margin-bottom: 14px
+}
+
+.admin-search .search {
+    flex: 1;
+    margin: 0
+}
+
+.admin-search>button {
+    margin: 0;
+    width: auto
+}
+
 .status-encerrado {
     background: #ebebe5;
     color: #767970
