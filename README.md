@@ -57,7 +57,7 @@ O frontend conversa com o backend e, para o CEP, com o ViaCEP (API pública, sem
 | Banco de dados | PostgreSQL no Supabase (SQLite em memória nos testes e na demonstração) | [`backend/migrations/`](backend/migrations/) |
 | IA | Gemini (`gemini-3.5-flash-lite`) via SDK `google-genai` | [`backend/ia_service.py`](backend/ia_service.py) |
 | E-mail | Gmail (SMTP) e Brevo (API) | [`backend/email_service.py`](backend/email_service.py) |
-| Testes | pytest (204 testes) | [`backend/tests/`](backend/tests/) |
+| Testes | pytest (207 testes) | [`backend/tests/`](backend/tests/) |
 
 ## Inteligência Artificial
 
@@ -181,7 +181,7 @@ Senha de todas: `123456`.
 | `EMAIL_PROVEDORES` | Ordem dos provedores de e-mail, ex.: `gmail,brevo` | Não |
 | `GMAIL_USUARIO`, `GMAIL_SENHA_APP` | Envio pelo Gmail (senha de app, não a senha normal) | Para e-mail |
 | `BREVO_API_KEY`, `BREVO_REMETENTE` | Envio pelo Brevo | Para e-mail |
-| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TEMPLATE` | Código de recuperação pelo WhatsApp (API oficial da Meta, modelo de autenticação) | Para WhatsApp |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TEMPLATE` | Código de recuperação pelo WhatsApp (API oficial da Meta). Com modelo de autenticação aprovado, funciona a qualquer hora; sem modelo, manda texto a quem falou com o número nas últimas 24 h | Para WhatsApp |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM`, `TWILIO_CONTENT_SID` | Código pelo WhatsApp via Twilio (bom para testes: Sandbox, sem Meta) | Para WhatsApp |
 | `TWILIO_SMS_FROM` | Número da Twilio que envia o código por SMS (usa o mesmo SID e token) | Para SMS |
 | `WHATSAPP_PROVEDORES` | Ordem de tentativa, ex.: `meta,twilio` (padrão) | Não |
@@ -195,7 +195,7 @@ cd backend
 .\venv\Scripts\python.exe -m pytest
 ```
 
-São 204 testes, que rodam num banco temporário, sem tocar no Supabase, sem enviar e-mails e sem chamar a IA (essas partes são substituídas por *mocks*):
+São 207 testes, que rodam num banco temporário, sem tocar no Supabase, sem enviar e-mails e sem chamar a IA (essas partes são substituídas por *mocks*):
 
 | Arquivo | O que verifica |
 | --- | --- |

@@ -242,3 +242,34 @@ def test_rota_manda_a_validade_do_codigo(client, monkeypatch):
     client.post("/auth/forgot", json={"email": EMAIL, "canal": "whatsapp"})
     assert recebidos == [15]
 
+
+
+# ---------- Meta sem modelo: texto livre ----------
+
+def test_meta_sem_modelo_manda_texto_livre_em_portugues(monkeypatch, meta_configurada):
+    monkeypatch.delenv("WHATSAPP_TEMPLATE")
+    pedidos = []
+    monkeypatch.setattr(whatsapp_service.urllib.request, "urlopen",
+                        lambda pedido, timeout: pedidos.append(pedido) or _Resposta())
+    assert whatsapp_service.enviar_codigo_whatsapp("83988880001", "975310", minutos=15) == "meta"
+    corpo = json.loads(pedidos[0].data)
+    assert corpo["type"] == "text" and "template" not in corpo
+    assert corpo["to"] == "5583988880001"
+    assert "975310" in corpo["text"]["body"] and "15 minutos" in corpo["text"]["body"]
+
+
+def test_meta_fora_da_janela_de_24h_cai_no_terminal(monkeypatch, capsys, meta_configurada):
+    monkeypatch.delenv("WHATSAPP_TEMPLATE")
+
+    def recusa(pedido, timeout):
+        raise urllib.error.HTTPError(pedido.full_url, 400, "Bad Request", {},
+                                     io.BytesIO(b'{"error": {"code": 131047, "message": "Re-engagement message"}}'))
+    monkeypatch.setattr(whatsapp_service.urllib.request, "urlopen", recusa)
+    assert whatsapp_service.enviar_codigo_whatsapp("83988880001", "864200") == "terminal"
+    assert "864200" in capsys.readouterr().out
+
+
+def test_tela_oferece_whatsapp_com_a_meta_mesmo_sem_modelo(client, monkeypatch):
+    monkeypatch.setenv("WHATSAPP_TOKEN", "token-de-teste")
+    monkeypatch.setenv("WHATSAPP_PHONE_ID", "123456")
+    assert client.get("/auth/canais-recuperacao").get_json()["whatsapp"] is True

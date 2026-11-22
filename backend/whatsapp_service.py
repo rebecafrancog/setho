@@ -3,11 +3,14 @@
 Dois provedores, ambos oficiais (serviços que imitam o WhatsApp Web quebram
 as regras do WhatsApp e podem fazer o número ser bloqueado):
 
-- "meta": API oficial da Meta (WhatsApp Business Platform / Cloud API), com
-  um modelo de mensagem do tipo "autenticação" aprovado pela Meta.
+- "meta": API oficial da Meta (WhatsApp Business Platform / Cloud API).
     WHATSAPP_TOKEN         token de acesso do app na Meta
     WHATSAPP_PHONE_ID      identificador do número que envia (Phone number ID)
-    WHATSAPP_TEMPLATE      nome do modelo de autenticação aprovado
+    WHATSAPP_TEMPLATE      opcional: modelo de autenticação aprovado. Com ele,
+                           funciona a qualquer hora. Sem ele, vai uma mensagem
+                           de texto livre, que a Meta só entrega a quem mandou
+                           mensagem para o número nas últimas 24 horas (a
+                           "janela de atendimento"; bom para demonstração).
     WHATSAPP_IDIOMA        idioma do modelo (padrão: pt_BR)
     WHATSAPP_API_VERSAO    versão da API da Meta (padrão: v23.0)
 
@@ -52,7 +55,8 @@ class FalhaEnvio(Exception):
 
 
 def whatsapp_configurado() -> bool:
-    return all(os.getenv(k) for k in ("WHATSAPP_TOKEN", "WHATSAPP_PHONE_ID", "WHATSAPP_TEMPLATE"))
+    """Meta configurada: token e número. O modelo é opcional (ver acima)."""
+    return all(os.getenv(k) for k in ("WHATSAPP_TOKEN", "WHATSAPP_PHONE_ID"))
 
 
 def _corpo_da_mensagem(destino: str, codigo: str) -> dict:
@@ -80,12 +84,23 @@ def _corpo_da_mensagem(destino: str, codigo: str) -> dict:
 
 def _meta(destino: str, codigo: str, minutos: int = 15) -> None:
     if not whatsapp_configurado():
-        raise FalhaEnvio("WHATSAPP_TOKEN, WHATSAPP_PHONE_ID ou WHATSAPP_TEMPLATE não configurados")
+        raise FalhaEnvio("WHATSAPP_TOKEN ou WHATSAPP_PHONE_ID não configurados")
+    if (os.getenv("WHATSAPP_TEMPLATE") or "").strip():
+        corpo = _corpo_da_mensagem(destino, codigo)
+    else:
+        # Sem modelo: texto livre. Fora da janela de 24 horas a Meta recusa
+        # (erro 131047) e o código cai no plano B (log).
+        corpo = {
+            "messaging_product": "whatsapp",
+            "to": destino,
+            "type": "text",
+            "text": {"body": texto_do_codigo(codigo, minutos), "preview_url": False},
+        }
     versao = os.getenv("WHATSAPP_API_VERSAO", "v23.0")
     url = f"https://graph.facebook.com/{versao}/{os.getenv('WHATSAPP_PHONE_ID')}/messages"
     pedido = urllib.request.Request(
         url,
-        data=json.dumps(_corpo_da_mensagem(destino, codigo)).encode("utf-8"),
+        data=json.dumps(corpo).encode("utf-8"),
         headers={
             "Authorization": f"Bearer {os.getenv('WHATSAPP_TOKEN')}",
             "Content-Type": "application/json",
