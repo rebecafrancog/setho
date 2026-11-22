@@ -80,7 +80,7 @@ export function AppShell({user, admin, ready, route, notifications, children}: A
         {route && <button className="back" onClick={historyBack}><ArrowLeft size={16}/>Voltar</button>}
         {children}
         <footer>
-          <span>SETHO · juntos por um futuro melhor</span>
+          <span>SETHO · juntos por um futuro melhor · <a href="/privacidade">Política de Privacidade</a></span>
           {showSupport(route) && <p className="footer-support">
             O SETHO é mantido por estudantes. Gostou?{' '}
             <a href="#/apoiar">Seja Apoiador SETHO</a>.

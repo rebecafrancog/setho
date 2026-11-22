@@ -65,7 +65,7 @@ def create_donation():
         return jsonify({"error": "Valor de doação acima do permitido."}), 400
 
     org = db.session.get(Organization, data.get("org_id"))
-    if not org:
+    if not org or org.deactivated_at:  # ONG que excluiu a conta não recebe doações
         return jsonify({"error": "ONG não encontrada"}), 404
 
     target_id = data.get("target_id")

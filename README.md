@@ -30,9 +30,9 @@ O SETHO reúne os dois lados num só lugar e dá às ONGs uma ferramenta de IA p
 - **Assistente de Escrita com IA:** cria posts para Instagram, WhatsApp ou site, revisa textos e reescreve descrições.
 
 **Para todos**
-- Cadastro, login, edição de perfil e troca de senha. Voluntários se cadastram com **CPF** e ONGs com **CNPJ**: os dígitos verificadores são conferidos e o mesmo documento não pode ser usado em dois cadastros.
+- Cadastro, login, edição de perfil, troca de senha e **exclusão da própria conta** (LGPD), com a senha confirmada de novo. Voluntários se cadastram com **CPF** e ONGs com **CNPJ**: os dígitos verificadores são conferidos e o mesmo documento não pode ser usado em dois cadastros.
 - **Endereço pelo CEP**: ao digitar o CEP, estado, cidade, bairro e endereço são preenchidos pelo [ViaCEP](https://viacep.com.br).
-- **Recuperação de senha** por código enviado por e-mail.
+- **Recuperação de senha** por código enviado por **e-mail**, **SMS** (Twilio) ou pelo **WhatsApp** cadastrado na conta (API oficial da Meta ou Twilio). A tela só oferece as formas que o servidor tem configuradas.
 - Selo **Apoiador SETHO** para quem apoia a manutenção da plataforma ([apoia.se/setho](https://apoia.se/setho)): na página **Seja Apoiador SETHO**, a pessoa informa o e-mail usado no Apoia.se e a equipe aprova o pedido pela **Área da equipe SETHO**, que também dá ou tira o selo de qualquer conta.
 - Layout responsivo para celular e computador.
 
@@ -57,7 +57,7 @@ O frontend conversa com o backend e, para o CEP, com o ViaCEP (API pública, sem
 | Banco de dados | PostgreSQL no Supabase (SQLite em memória nos testes e na demonstração) | [`backend/migrations/`](backend/migrations/) |
 | IA | Gemini (`gemini-3.5-flash-lite`) via SDK `google-genai` | [`backend/ia_service.py`](backend/ia_service.py) |
 | E-mail | Gmail (SMTP) e Brevo (API) | [`backend/email_service.py`](backend/email_service.py) |
-| Testes | pytest (164 testes) | [`backend/tests/`](backend/tests/) |
+| Testes | pytest (204 testes) | [`backend/tests/`](backend/tests/) |
 
 ## Inteligência Artificial
 
@@ -181,8 +181,12 @@ Senha de todas: `123456`.
 | `EMAIL_PROVEDORES` | Ordem dos provedores de e-mail, ex.: `gmail,brevo` | Não |
 | `GMAIL_USUARIO`, `GMAIL_SENHA_APP` | Envio pelo Gmail (senha de app, não a senha normal) | Para e-mail |
 | `BREVO_API_KEY`, `BREVO_REMETENTE` | Envio pelo Brevo | Para e-mail |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TEMPLATE` | Código de recuperação pelo WhatsApp (API oficial da Meta, modelo de autenticação) | Para WhatsApp |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_WHATSAPP_FROM`, `TWILIO_CONTENT_SID` | Código pelo WhatsApp via Twilio (bom para testes: Sandbox, sem Meta) | Para WhatsApp |
+| `TWILIO_SMS_FROM` | Número da Twilio que envia o código por SMS (usa o mesmo SID e token) | Para SMS |
+| `WHATSAPP_PROVEDORES` | Ordem de tentativa, ex.: `meta,twilio` (padrão) | Não |
 
-Sem e-mail configurado, o código de recuperação de senha aparece no **terminal do backend**. O passo a passo de cada variável está em [`backend/.env.example`](backend/.env.example). O `.env` **nunca** vai para o GitHub.
+Sem e-mail (ou sem WhatsApp) configurado, o código de recuperação de senha aparece no **terminal do backend**. O passo a passo de cada variável está em [`backend/.env.example`](backend/.env.example). O `.env` **nunca** vai para o GitHub.
 
 ## Testes
 
@@ -191,7 +195,7 @@ cd backend
 .\venv\Scripts\python.exe -m pytest
 ```
 
-São 164 testes, que rodam num banco temporário, sem tocar no Supabase, sem enviar e-mails e sem chamar a IA (essas partes são substituídas por *mocks*):
+São 204 testes, que rodam num banco temporário, sem tocar no Supabase, sem enviar e-mails e sem chamar a IA (essas partes são substituídas por *mocks*):
 
 | Arquivo | O que verifica |
 | --- | --- |
@@ -207,6 +211,9 @@ São 164 testes, que rodam num banco temporário, sem tocar no Supabase, sem env
 | `test_alcance_nacional.py` | Aviso de vaga nova só para quem é do mesmo estado da ONG |
 | `test_documentos.py` | CPF (voluntário) e CNPJ (ONG): dígitos verificadores, documento único, CPF mascarado e sem troca depois |
 | `test_selo_equipe.py` | Pedido do selo, área da equipe fechada para os outros, aprovar/recusar, dar/tirar o selo, comando `admin` |
+| `test_recuperacao_whatsapp.py` | Código pelo WhatsApp da conta, mesma resposta exista ou não a conta, formato da Meta e da Twilio, ordem dos provedores, plano B no terminal |
+| `test_recuperacao_sms.py` | Código por SMS, fixo recebe por e-mail, formato da Twilio, plano B, tela só mostra as formas configuradas |
+| `test_exclusao_conta.py` | Excluir a conta: senha obrigatória, voluntário apagado, doações sem nome, ONG fora do catálogo e anonimizada, e-mail/CPF/CNPJ liberados |
 | `test_confirmacao_doacao.py` | Doação por Pix fica pendente até a ONG confirmar; só confirmadas somam na meta; só a ONG dona confirma |
 | `test_config.py` | Configuração do banco |
 | `test_producao.py` | CORS e IP real atrás do proxy (Render) |
@@ -219,6 +226,7 @@ São 164 testes, que rodam num banco temporário, sem tocar no Supabase, sem env
 - **Limite de login**: 5 senhas erradas bloqueiam por 15 minutos.
 - **Validação no backend**: e-mail, senha, CPF, CNPJ, estado, CEP, WhatsApp, metas, datas, vagas e tamanho máximo de 6 MB por pedido.
 - **CPF protegido (LGPD)**: o número completo nunca sai da API; a pessoa vê só o final (`***.***.247-25`) e não pode trocá-lo depois do cadastro.
+- **Exclusão de conta (LGPD)**: no Perfil. Conta de voluntário é apagada (as doações ficam sem identificar a pessoa); conta de ONG sai do catálogo e tem os dados anonimizados. A [Política de Privacidade](frontend/app/privacidade/page.tsx) fica em `/privacidade`.
 - **Privacidade**: o WhatsApp de um usuário só aparece para as ONGs das vagas em que ele se inscreveu.
 - Segredos no `.env`, fora do código e do GitHub.
 
@@ -235,6 +243,10 @@ setho_project/
 │   ├── limite_login.py      # bloqueio após tentativas erradas
 │   ├── ia_service.py        # integração com o Gemini
 │   ├── email_service.py     # envio de e-mail (Gmail e Brevo)
+│   ├── whatsapp_service.py  # envio do código de recuperação pelo WhatsApp (Meta e Twilio)
+│   ├── sms_service.py       # envio do código de recuperação por SMS (Twilio)
+│   ├── exclusao.py          # exclusão de conta: apaga (voluntário) ou anonimiza (ONG)
+│   ├── twilio_api.py        # conversa com a API de mensagens da Twilio (SMS e WhatsApp)
 │   ├── seed.py              # dados de demonstração
 │   ├── routes/              # rotas da API, uma área por arquivo
 │   ├── migrations/          # versões da estrutura do banco

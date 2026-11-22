@@ -76,6 +76,9 @@ type ApiNotification = {
 
 type AuthPayload = { access_token: string; user: ApiUser };
 
+/** Por onde chega o código de recuperação de senha. */
+export type RecoveryChannel = "email" | "sms" | "whatsapp";
+
 /** Pedido do selo "Apoiador SETHO" (o e-mail é o usado no Apoia.se). */
 export type SupporterRequestInfo = {
   id: number;
@@ -490,6 +493,20 @@ export const repository = {
   },
 
   /** Qualquer conta: altera nome, e-mail, cidade, foto ou preferência de notificações. */
+  /**
+   * Exclui a própria conta (LGPD). Pede a senha de novo, por segurança.
+   * Voluntário: conta apagada. ONG: sai do catálogo e os dados são
+   * anonimizados (ver backend/exclusao.py).
+   */
+  async deleteAccount(password: string) {
+    const payload = await api<{ message: string }>("/auth/me", {
+      method: "DELETE",
+      body: JSON.stringify({ password }),
+    });
+    clearToken(); // o token antigo já não vale mais no servidor
+    return payload;
+  },
+
   updateProfile(values: {
     name?: string;
     email?: string;
@@ -515,10 +532,16 @@ export const repository = {
   },
 
   // Recuperação de senha: 1) pede o código por e-mail; 2) código + senha nova.
-  requestPasswordReset(email: string) {
+  /** Formas de receber o código que o servidor consegue usar agora. */
+  recoveryChannels() {
+    return api<Record<RecoveryChannel, boolean>>("/auth/canais-recuperacao");
+  },
+
+  /** Pede o código de recuperação: por e-mail, SMS ou WhatsApp da conta. */
+  requestPasswordReset(email: string, canal: RecoveryChannel = "email") {
     return api<{ message: string }>("/auth/forgot", {
       method: "POST",
-      body: JSON.stringify({ email }),
+      body: JSON.stringify({ email, canal }),
     });
   },
 

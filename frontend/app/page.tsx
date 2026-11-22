@@ -22,6 +22,7 @@ import {
   MessageCircle,
   BadgeCheck,
   ShieldCheck,
+  Trash2,
   type LucideIcon,
 } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -1221,7 +1222,12 @@ export default function App() {
           }}
         />
         <p className="note">
-          Sua senha é guardada criptografada (hash) no servidor.
+          Sua senha é guardada criptografada (hash) no servidor. Ao criar a
+          conta, você concorda com a{" "}
+          <a href="/privacidade" target="_blank" rel="noopener noreferrer">
+            Política de Privacidade
+          </a>
+          .
         </p>
         {link("entrar", "Já tenho uma conta", "text-link")}
       </>
@@ -1373,6 +1379,15 @@ export default function App() {
             go("sucesso/ong");
           }}
         />
+        {step === 4 && (
+          <p className="note">
+            Ao cadastrar a ONG, você concorda com a{" "}
+            <a href="/privacidade" target="_blank" rel="noopener noreferrer">
+              Política de Privacidade
+            </a>
+            . Os dados da organização ficam públicos na página da ONG.
+          </p>
+        )}
         {step > 1 && (
           <button className="text-button" onClick={() => setStep(step - 1)}>
             Voltar à etapa anterior
@@ -1398,6 +1413,7 @@ export default function App() {
       "notificacoes",
       "recebidas",
       "inscritos",
+      "excluir-conta",
     ].includes(page)
   ) {
     body = (
@@ -1410,6 +1426,77 @@ export default function App() {
         {link("entrar", "Entrar")}
         {link("cadastro", "Criar conta", "secondary")}
       </div>
+    );
+  } else if (page === "excluir-conta") {
+    body = (
+      <>
+        {title(
+          "Excluir minha conta",
+          "Você pode excluir a sua conta quando quiser. Isso não pode ser desfeito.",
+        )}
+        <section className="card danger-card">
+          <h2>O que acontece</h2>
+          {admin ? (
+            <ul>
+              <li>
+                A ONG <b>{own?.name}</b> sai do catálogo, e as vagas,
+                necessidades e projetos dela são encerrados.
+              </li>
+              <li>
+                Os dados de contato (WhatsApp, endereço, CEP, chave Pix, CNPJ),
+                os textos e as imagens da ONG são apagados.
+              </li>
+              <li>
+                Os seus dados de responsável (nome, e-mail, telefone) são
+                apagados. Você não consegue mais entrar com esta conta.
+              </li>
+              <li>
+                As doações já recebidas continuam no histórico de quem doou,
+                só com o nome da ONG.
+              </li>
+            </ul>
+          ) : (
+            <ul>
+              <li>
+                A sua conta e os seus dados (nome, e-mail, CPF, WhatsApp,
+                endereço e foto) são apagados.
+              </li>
+              <li>
+                As suas inscrições em vagas, ONGs favoritas e notificações
+                também são apagadas.
+              </li>
+              <li>
+                As doações que você fez continuam contando para as ONGs, mas
+                sem o seu nome.
+              </li>
+              <li>Você não consegue mais entrar com esta conta.</li>
+            </ul>
+          )}
+          <p className="note">
+            Se mudar de ideia depois, é possível criar uma conta nova com o
+            mesmo e-mail{admin ? " e o mesmo CNPJ" : " e o mesmo CPF"}.
+          </p>
+        </section>
+        <Form
+          key={route}
+          submit="Excluir minha conta"
+          busyText="Excluindo…"
+          fields={[field("password", "Digite a sua senha para confirmar", "password")]}
+          onSubmit={async (v) => {
+            if (
+              !window.confirm(
+                "Tem certeza? A sua conta será excluída e isso não pode ser desfeito.",
+              )
+            )
+              return;
+            await repository.deleteAccount(v.password);
+            await refresh();
+            toast.success("Sua conta foi excluída. Obrigado por ter feito parte do SETHO.");
+            go("");
+          }}
+        />
+        {link("perfil", "Cancelar e voltar ao perfil", "text-link")}
+      </>
     );
   } else if (page === "apoiar") {
     body = <SupporterPage key={user?.id ?? "anon"} user={user} onChange={() => void refresh()} />;
@@ -1640,6 +1727,10 @@ export default function App() {
             <span>Sair</span>
           </button>
         </div>
+        <a className="danger-link" href="#/excluir-conta">
+          <Trash2 size={16} />
+          Excluir minha conta
+        </a>
       </>
     );
   } else if (page === "editar-perfil" || page === "senha") {

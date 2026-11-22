@@ -449,6 +449,92 @@ button[aria-busy="true"] {
     width: auto
 }
 
+/* Página /privacidade: texto longo, com largura boa para leitura. */
+.privacy-page {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 24px 16px 48px;
+    line-height: 1.65;
+    font-size: 15px
+}
+
+.privacy-home {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    text-decoration: none;
+    margin-bottom: 18px
+}
+
+.privacy-home img {
+    border-radius: 50%
+}
+
+.privacy-page h1 {
+    font-size: 28px;
+    margin: 6px 0 4px
+}
+
+.privacy-page h2 {
+    font-size: 19px;
+    margin: 28px 0 8px
+}
+
+.privacy-page h3 {
+    font-size: 15px;
+    margin: 16px 0 6px
+}
+
+.privacy-page ul {
+    padding-left: 22px;
+    margin: 8px 0
+}
+
+.privacy-page li {
+    margin: 4px 0
+}
+
+.privacy-updated {
+    font-size: 13px;
+    opacity: .75;
+    margin-top: 0
+}
+
+.privacy-back {
+    margin-top: 32px
+}
+
+/* Exclusão de conta: link discreto no perfil e aviso na página. */
+.danger-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 18px 0 4px;
+    font-size: 13px;
+    color: #9a3a30;
+    text-decoration: none
+}
+
+.danger-link:hover {
+    text-decoration: underline
+}
+
+.danger-card {
+    border-color: #f0c9c4;
+    background: #fdf3f2
+}
+
+.danger-card h2 {
+    font-size: 16px;
+    margin-top: 0
+}
+
+.danger-card ul {
+    padding-left: 20px;
+    line-height: 1.6
+}
+
 .status-encerrado {
     background: #ebebe5;
     color: #767970

@@ -19,7 +19,8 @@ def get_organizations():
     district = request.args.get("district")
     search = request.args.get("q")
 
-    query = Organization.query
+    # ONGs que excluíram a conta saem do catálogo.
+    query = Organization.query.filter(Organization.deactivated_at.is_(None))
     if category:
         query = query.filter_by(category=category)
     if city:
@@ -45,7 +46,7 @@ def get_organizations():
 
 @feed_bp.route("/orgs/<int:org_id>", methods=["GET"])
 def get_organization(org_id):
-    org = Organization.query.get_or_404(org_id)
+    org = Organization.query.filter_by(id=org_id, deactivated_at=None).first_or_404()
     payload = org.to_dict()
     payload["needs"] = [item.to_dict() for item in org.needs]
     payload["projects"] = [item.to_dict() for item in org.projects]
