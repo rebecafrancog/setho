@@ -14,10 +14,11 @@ from datetime import datetime, timedelta
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
 from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 
 import limite_login
 from email_service import enviar_email
-from validacao import cep, uf, whatsapp
+from validacao import cep, cnpj, cpf, uf, whatsapp
 from authz import current_user, make_token
 from models import Favorite, Notification, Organization, PasswordResetToken, User, db
 
@@ -53,6 +54,21 @@ def register():
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "E-mail já cadastrado"}), 409
 
+    # Documento de cada tipo de conta: CPF para voluntário, CNPJ para ONG.
+    # Os dois precisam ter os dígitos certos e não podem estar em uso.
+    numero_cpf = None
+    if data["role"] == "user":
+        numero_cpf = cpf(data.get("cpf"))
+        if User.query.filter_by(cpf=numero_cpf).first():
+            return jsonify({"error": "Este CPF já tem uma conta no SETHO."}), 409
+    else:
+        # O CNPJ é gravado no perfil da ONG (POST /api/ong/profile), logo
+        # depois. Conferir AGORA evita criar uma conta de ONG que não
+        # conseguiria terminar o cadastro.
+        numero_cnpj = cnpj(data.get("cnpj"))
+        if Organization.query.filter_by(cnpj=numero_cnpj).first():
+            return jsonify({"error": "Este CNPJ já está cadastrado no SETHO."}), 409
+
     user = User(
         name=data["name"].strip(),
         email=email,
@@ -62,10 +78,16 @@ def register():
         state=uf(data["state"]),
         cep=cep(data["cep"]),
         phone=whatsapp(data["phone"]),
+        cpf=numero_cpf,
     )
     user.set_password(data["password"])
     db.session.add(user)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # Dois cadastros iguais ao mesmo tempo: o banco recusa o segundo.
+        db.session.rollback()
+        return jsonify({"error": "E-mail ou CPF já cadastrado."}), 409
 
     return jsonify({
         "message": "Conta criada com sucesso",
@@ -321,3 +343,17 @@ def remove_favorite(org_id):
         db.session.delete(favorite)
         db.session.commit()
     return jsonify({"message": "ONG removida dos favoritos"}), 200
+
+
+@auth_bp.route("/auth/cnpj-disponivel", methods=["POST"])
+def cnpj_disponivel():
+    """Etapa 1 do cadastro da ONG: o CNPJ é válido e ainda não foi usado?
+
+    Sem login (a conta ainda não existe). O CNPJ é um dado público de empresa,
+    então responder se ele já está no SETHO não expõe ninguém.
+    """
+    numero = cnpj((request.get_json(silent=True) or {}).get("cnpj"))
+    if Organization.query.filter_by(cnpj=numero).first():
+        return jsonify({"error": "Este CNPJ já está cadastrado no SETHO."}), 409
+    return jsonify({"cnpj": numero, "disponivel": True}), 200
+

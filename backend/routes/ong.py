@@ -8,7 +8,7 @@ from flask_jwt_extended import jwt_required
 
 from authz import current_identity, require_ong
 from models import Organization, Opportunity, User, add_notification, db
-from validacao import cep, chave_pix, data_futura, uf, vagas, whatsapp
+from validacao import cep, chave_pix, cnpj, data_futura, so_numeros, uf, vagas, whatsapp
 
 ong_bp = Blueprint("ong", __name__, url_prefix="/api/ong")
 
@@ -29,6 +29,10 @@ def setup_ong_profile():
     if not all(data.get(field) for field in required):
         return jsonify({"error": "Preencha nome, CEP, estado, cidade, WhatsApp, categoria e descrição"}), 400
 
+    numero_cnpj = cnpj(data.get("cnpj"))
+    if Organization.query.filter_by(cnpj=numero_cnpj).first():
+        return jsonify({"error": "Este CNPJ já está cadastrado no SETHO."}), 409
+
     org = Organization(
         user_id=identity["id"],
         name=data.get("name"),
@@ -41,7 +45,7 @@ def setup_ong_profile():
         main_needs=data.get("mainNeeds"),
         image_url=data.get("image") or "/setho.jpeg",
         cover=data.get("cover"),
-        cnpj=data.get("cnpj"),
+        cnpj=numero_cnpj,
         phone=whatsapp(data["phone"]),
         address=data.get("address"),
         state=uf(data["state"]),
@@ -74,9 +78,17 @@ def update_ong_profile():
         return jsonify({"error": "Cadastre os dados da sua ONG"}), 404
 
     data = request.get_json() or {}
-    for field in ["name", "city", "district", "category", "description", "mission", "history", "cover", "cnpj", "address"]:
+    for field in ["name", "city", "district", "category", "description", "mission", "history", "cover", "address"]:
         if field in data:
             setattr(org, field, data[field])
+    # O formulário de edição manda o CNPJ que já estava gravado. Só confere
+    # quando ele muda: ONGs antigas, com CNPJ fora da regra, continuam
+    # conseguindo editar os outros dados.
+    if "cnpj" in data and so_numeros(data["cnpj"]) != so_numeros(org.cnpj):
+        novo = cnpj(data["cnpj"])
+        if Organization.query.filter(Organization.cnpj == novo, Organization.id != org.id).first():
+            return jsonify({"error": "Este CNPJ já está cadastrado no SETHO."}), 409
+        org.cnpj = novo
     if "mainNeeds" in data:
         org.main_needs = data["mainNeeds"]
     if "state" in data:

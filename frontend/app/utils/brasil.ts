@@ -45,6 +45,58 @@ export function formatarCep(valor: unknown) {
   return d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
 }
 
+/** "52998224725" → "529.982.247-25" (vai formatando enquanto a pessoa digita). */
+export function formatarCpf(valor: unknown) {
+  const d = soDigitos(valor).slice(0, 11);
+  return d
+    .replace(/^(\d{3})(\d)/, "$1.$2")
+    .replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3")
+    .replace(/\.(\d{3})(\d{1,2})$/, ".$1-$2");
+}
+
+/** "11222333000181" → "11.222.333/0001-81". */
+export function formatarCnpj(valor: unknown) {
+  const d = soDigitos(valor).slice(0, 14);
+  return d
+    .replace(/^(\d{2})(\d)/, "$1.$2")
+    .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+    .replace(/\.(\d{3})(\d)/, ".$1/$2")
+    .replace(/(\d{4})(\d{1,2})$/, "$1-$2");
+}
+
+/**
+ * Confere os dígitos verificadores do CPF (os 2 últimos números), com a mesma
+ * conta que o backend faz em validacao.py. CPFs com todos os números iguais
+ * (111.111.111-11) passam na conta, mas não existem: também são recusados.
+ */
+export function cpfValido(valor: unknown) {
+  const d = soDigitos(valor);
+  if (d.length !== 11 || /^(\d)\1+$/.test(d)) return false;
+  for (const tamanho of [9, 10]) {
+    let soma = 0;
+    for (let i = 0; i < tamanho; i++) soma += Number(d[i]) * (tamanho + 1 - i);
+    if (((soma * 10) % 11) % 10 !== Number(d[tamanho])) return false;
+  }
+  return true;
+}
+
+/** Confere os dígitos verificadores do CNPJ (mesma conta do backend). */
+export function cnpjValido(valor: unknown) {
+  const d = soDigitos(valor);
+  if (d.length !== 14 || /^(\d)\1+$/.test(d)) return false;
+  const pesos = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+  for (const [tamanho, usados] of [
+    [12, pesos],
+    [13, [6, ...pesos]],
+  ] as const) {
+    let soma = 0;
+    for (let i = 0; i < tamanho; i++) soma += Number(d[i]) * usados[i];
+    const resto = soma % 11;
+    if ((resto < 2 ? 0 : 11 - resto) !== Number(d[tamanho])) return false;
+  }
+  return true;
+}
+
 /** "83999990001" → "(83) 99999-0001"; fixo com 10 números → "(83) 3222-1111". */
 export function formatarTelefone(valor: unknown) {
   const d = soDigitos(valor).slice(0, 11);

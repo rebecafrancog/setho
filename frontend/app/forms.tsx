@@ -11,11 +11,42 @@ import {
 import {
   ESTADOS,
   buscarCep,
+  cnpjValido,
+  cpfValido,
   formatarCep,
+  formatarCnpj,
+  formatarCpf,
   formatarTelefone,
   soDigitos,
   type EnderecoCep,
 } from "./utils/brasil";
+
+/**
+ * Campos de documento: máscara enquanto digita e conferência dos dígitos
+ * antes de enviar. O backend confere de novo (e também se já está em uso).
+ */
+const DOCUMENTOS: Record<
+  string,
+  {
+    formatar: (v: unknown) => string;
+    valido: (v: unknown) => boolean;
+    exemplo: string;
+    erro: string;
+  }
+> = {
+  cpf: {
+    formatar: formatarCpf,
+    valido: cpfValido,
+    exemplo: "000.000.000-00",
+    erro: "CPF inválido. Confira os 11 números.",
+  },
+  cnpj: {
+    formatar: formatarCnpj,
+    valido: cnpjValido,
+    exemplo: "00.000.000/0000-00",
+    erro: "CNPJ inválido. Confira os 14 números.",
+  },
+};
 import { errorMessage } from "./utils/errors";
 import { Spinner } from "@/components/ui/spinner";
 import { SlowHint } from "./components/common/slow-hint";
@@ -222,6 +253,9 @@ export function Form({
           start[f.key] = formatarTelefone(start[f.key]);
         if (f.type === "cep" && start[f.key])
           start[f.key] = formatarCep(start[f.key]);
+        const documento = DOCUMENTOS[f.type ?? ""];
+        if (documento && start[f.key])
+          start[f.key] = documento.formatar(start[f.key]);
       }
       return start;
     }),
@@ -253,6 +287,14 @@ export function Form({
         if (confirm !== undefined && submitted.password !== confirm) {
           setError("As senhas precisam ser iguais.");
           return;
+        }
+        for (const f of fields) {
+          const documento = DOCUMENTOS[f.type ?? ""];
+          const valor = submitted[f.key] ?? "";
+          if (documento && (valor || !f.optional) && !documento.valido(valor)) {
+            setError(documento.erro);
+            return;
+          }
         }
         setBusy(true);
         try {
@@ -326,7 +368,8 @@ export function Form({
                   <input
                     name={f.key}
                     type={
-                      f.type === "password" && visible[f.key]
+                      (f.type === "password" && visible[f.key]) ||
+                      DOCUMENTOS[f.type ?? ""]
                         ? "text"
                         : f.type || "text"
                     }
@@ -339,12 +382,22 @@ export function Form({
                         f.key,
                         f.type === "tel"
                           ? formatarTelefone(e.target.value)
-                          : e.target.value,
+                          : DOCUMENTOS[f.type ?? ""]
+                            ? DOCUMENTOS[f.type ?? ""].formatar(e.target.value)
+                            : e.target.value,
                       )
                     }
-                    inputMode={f.type === "tel" ? "tel" : undefined}
+                    inputMode={
+                      f.type === "tel"
+                        ? "tel"
+                        : DOCUMENTOS[f.type ?? ""]
+                          ? "numeric"
+                          : undefined
+                    }
                     placeholder={
-                      f.type === "tel" ? "(00) 00000-0000" : undefined
+                      f.type === "tel"
+                        ? "(00) 00000-0000"
+                        : DOCUMENTOS[f.type ?? ""]?.exemplo
                     }
                     autoComplete={
                       f.type === "password"

@@ -42,7 +42,7 @@ ONGS = [
             "mission": "Garantir que toda criança do bairro tenha acesso a uma educação de qualidade e a novas oportunidades.",
             "history": "Fundado em 2015 por professoras voluntárias, hoje atende mais de 120 estudantes por semana.",
             "main_needs": "- Material escolar para 80 estudantes\n- Voluntários para o reforço de matemática\n- Computadores para o laboratório",
-            "cnpj": "12.345.678/0001-90",
+            "cnpj": "12345678000195",
             "phone": "83999990001",
             "cep": "58055000",
             "address": "Rua das Acácias, 120",
@@ -71,7 +71,7 @@ ONGS = [
             "mission": "Reduzir o abandono animal com resgate, cuidado veterinário e adoção consciente.",
             "history": "Grupo de vizinhos que se organizou em 2018 e hoje mantém um abrigo com 40 animais.",
             "main_needs": "- Ração e medicamentos para 40 animais\n- Lares temporários\n- Voluntários para as feiras de adoção",
-            "cnpj": "23.456.789/0001-01",
+            "cnpj": "23456789000195",
             "phone": "83999990002",
             "cep": "58038000",
             "address": "Av. Oceano Atlântico, 900",
@@ -98,7 +98,7 @@ ONGS = [
             "mission": "Promover um envelhecimento ativo, saudável e com companhia.",
             "history": "Nasceu em 2012 em uma paróquia do Centro e atende 70 idosos semanalmente.",
             "main_needs": "- Fraldas geriátricas e itens de higiene\n- Voluntários para as oficinas de memória\n- Transporte para consultas médicas",
-            "cnpj": "34.567.890/0001-12",
+            "cnpj": "34567890000130",
             "phone": "83999990003",
             "cep": "58400000",
             "address": "Rua Maciel Pinheiro, 45",
@@ -129,7 +129,7 @@ def obter_ou_criar_usuario(name, email, city, role, **extras):
 def popular():
     _, criado = obter_ou_criar_usuario(
         "Lucas Pereira", "usuario@setho.com", "João Pessoa", "user",
-        state="PB", cep="58010000", phone="83988880001",
+        state="PB", cep="58010000", phone="83988880001", cpf="39053344705",
     )
     print(("Criada" if criado else "Já existia") + " a conta usuario@setho.com")
 

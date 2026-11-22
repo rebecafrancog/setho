@@ -23,6 +23,11 @@ export interface Account {
   notifications?: boolean;
   /** Selo "Apoiador SETHO": a conta apoiou a manutenção da plataforma. */
   supporter?: boolean;
+  /**
+   * CPF da conta de voluntário, mascarado ("***.***.247-25"). O número
+   * completo nunca sai da API (LGPD). Vazio em contas de ONG e antigas.
+   */
+  cpfMascarado?: string;
 }
 
 export interface Organization {

@@ -2,6 +2,7 @@
 
 import pytest
 
+from documentos import novo_cnpj
 from validacao import DadoInvalido, chave_pix
 
 
@@ -58,12 +59,14 @@ def test_ong_cadastra_edita_e_remove_a_chave_pix(client, ong_a):
 
 
 def test_cadastro_de_ong_com_chave_pix(client):
+    documento = novo_cnpj()
     conta = {"name": "Nova", "email": "pix.ong@setho.com", "password": "123456", "city": "Recife",
-             "state": "PE", "cep": "50030000", "phone": "81988880000", "role": "ong"}
+             "state": "PE", "cep": "50030000", "phone": "81988880000", "role": "ong", "cnpj": documento}
     token = client.post("/auth/register", json=conta).get_json()["access_token"]
     headers = {"Authorization": "Bearer " + token}
     perfil = {"name": "ONG Pix", "city": "Recife", "category": "Outras", "description": "Ajuda.",
-              "state": "PE", "cep": "50030000", "phone": "81988880000", "pixKey": "doacoes@ong.org.br"}
+              "state": "PE", "cep": "50030000", "phone": "81988880000", "pixKey": "doacoes@ong.org.br",
+              "cnpj": documento}
     r = client.post("/api/ong/profile", headers=headers, json=perfil)
     assert r.status_code == 201
     assert r.get_json()["org"]["pixKey"] == "doacoes@ong.org.br"

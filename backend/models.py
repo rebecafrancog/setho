@@ -33,6 +33,10 @@ class User(db.Model):
     state = db.Column(db.String(2), nullable=True)   # sigla: "PB"
     cep = db.Column(db.String(8), nullable=True)     # só números: "58055000"
     phone = db.Column(db.String(11), nullable=True)  # WhatsApp com DDD, só números
+    # CPF da conta de voluntário: só números, único. Fica vazio nas contas de
+    # ONG e nas contas criadas antes desta regra. Dado pessoal (LGPD): nunca
+    # sai pela API completo, só mascarado em to_dict().
+    cpf = db.Column(db.String(11), unique=True, nullable=True)
     photo = db.Column(ImageText, nullable=True)
     notifications_enabled = db.Column(db.Boolean, default=True)
     # Incrementado ao trocar a senha ou excluir a conta: todo JWT emitido
@@ -62,6 +66,8 @@ class User(db.Model):
             "photo": self.photo,
             "notifications": self.notifications_enabled,
             "supporter": bool(self.supporter),
+            # Só os 5 últimos números aparecem: "***.***.247-25".
+            "cpfMascarado": f"***.***.{self.cpf[6:9]}-{self.cpf[9:]}" if self.cpf else None,
         }
         org = Organization.query.filter_by(user_id=self.id).first()
         if org:
@@ -85,7 +91,8 @@ class Organization(db.Model):
     main_needs = db.Column(db.Text, nullable=True)
     image_url = db.Column(ImageText, nullable=True, default="/setho.jpeg")
     cover = db.Column(ImageText, nullable=True)
-    cnpj = db.Column(db.String(20), nullable=True)
+    # CNPJ: só números e único (dois cadastros não podem usar o mesmo).
+    cnpj = db.Column(db.String(20), unique=True, nullable=True)
     phone = db.Column(db.String(30), nullable=True)
     address = db.Column(db.String(255), nullable=True)
     state = db.Column(db.String(50), nullable=True)

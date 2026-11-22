@@ -2,9 +2,12 @@
 
 import pytest
 
+from documentos import novo_cnpj, novo_cpf
+
 
 NOVO = {"name": "Nova", "email": "nova@setho.com", "password": "123456", "city": "Recife",
-        "state": "pe", "cep": "50030-000", "phone": "(81) 98888-0000", "role": "user"}
+        "state": "pe", "cep": "50030-000", "phone": "(81) 98888-0000", "role": "user",
+        "cpf": novo_cpf()}
 
 
 def test_cadastro_guarda_so_numeros_e_estado_em_maiusculas(client):
@@ -54,11 +57,12 @@ def test_ong_edita_dados_com_validacao(client, ong_a):
 
 
 def test_cadastro_de_ong_exige_dados_de_contato(client):
-    conta = {**NOVO, "email": "nova.ong@setho.com", "role": "ong"}
+    documento = novo_cnpj()
+    conta = {**NOVO, "email": "nova.ong@setho.com", "role": "ong", "cnpj": documento}
     token = client.post("/auth/register", json=conta).get_json()["access_token"]
     headers = {"Authorization": "Bearer " + token}
     perfil = {"name": "ONG Nova", "city": "Recife", "category": "Outras", "description": "Ajuda.",
-              "state": "PE", "cep": "50030000", "phone": "81988880000"}
+              "state": "PE", "cep": "50030000", "phone": "81988880000", "cnpj": documento}
     sem_whatsapp = {k: v for k, v in perfil.items() if k != "phone"}
     assert client.post("/api/ong/profile", headers=headers, json=sem_whatsapp).status_code == 400
     assert client.post("/api/ong/profile", headers=headers, json=perfil).status_code == 201
@@ -76,11 +80,12 @@ def test_whatsapp_do_voluntario_so_aparece_para_a_ong_da_vaga(client, usuario, o
 
 
 def test_principais_necessidades_sao_salvas_e_publicadas(client):
-    conta = {**NOVO, "email": "outra.ong@setho.com", "role": "ong"}
+    documento = novo_cnpj()
+    conta = {**NOVO, "email": "outra.ong@setho.com", "role": "ong", "cnpj": documento}
     token = client.post("/auth/register", json=conta).get_json()["access_token"]
     headers = {"Authorization": "Bearer " + token}
     perfil = {"name": "ONG Necessidades", "city": "Recife", "category": "Outras", "description": "Ajuda.",
-              "state": "PE", "cep": "50030000", "phone": "81988880000",
+              "state": "PE", "cep": "50030000", "phone": "81988880000", "cnpj": documento,
               "mainNeeds": "- Cestas básicas\n- Voluntários aos sábados"}
     assert client.post("/api/ong/profile", headers=headers, json=perfil).status_code == 201
     org = next(o for o in client.get("/api/orgs").get_json() if o["name"] == "ONG Necessidades")

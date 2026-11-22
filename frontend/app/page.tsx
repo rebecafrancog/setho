@@ -1188,6 +1188,7 @@ export default function App() {
           busyText="Criando sua conta…"
           fields={[
             field("name", "Nome"),
+            field("cpf", "CPF", "cpf"),
             field("email", "E-mail", "email"),
             field("phone", "WhatsApp para contato", "tel"),
             field("cep", "CEP", "cep"),
@@ -1206,6 +1207,7 @@ export default function App() {
                 state: v.state,
                 cep: v.cep,
                 phone: v.phone,
+                cpf: v.cpf,
               },
               remember,
             );
@@ -1259,7 +1261,7 @@ export default function App() {
     const fields = [
       [
         field("name", "Nome da ONG"),
-        field("cnpj", "CNPJ"),
+        field("cnpj", "CNPJ", "cnpj"),
         { key: "category", label: "Área de atuação", options: categories },
         field("institutionEmail", "E-mail institucional", "email"),
         field("phone", "WhatsApp para contato", "tel"),
@@ -1345,8 +1347,9 @@ export default function App() {
           busyText={step === 4 ? "Cadastrando sua ONG…" : "Continuar"}
           onSubmit={async (v) => {
             const next = { ...draft, ...v };
-            if (step === 1 && (next.cnpj ?? "").replace(/\D/g, "").length !== 14)
-              throw Error("Informe um CNPJ com 14 dígitos.");
+            // Os dígitos do CNPJ o formulário já conferiu; aqui a API confere
+            // se ele ainda não está cadastrado, antes de ir para a etapa 2.
+            if (step === 1) await repository.checkCnpj(next.cnpj ?? "");
             const pixError = step === 1 ? erroNaChavePix(next.pixKey ?? "") : "";
             if (pixError) throw Error(pixError);
             setDraft(next);
@@ -1574,6 +1577,12 @@ export default function App() {
             {user!.email}
             <br />
             {user!.city}
+            {user!.cpfMascarado && (
+              <>
+                <br />
+                CPF {user!.cpfMascarado}
+              </>
+            )}
           </p>
         </div>
         <div className="profile-menu">

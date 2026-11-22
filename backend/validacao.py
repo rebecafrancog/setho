@@ -180,3 +180,27 @@ def chave_pix(valor) -> str | None:
     raise DadoInvalido(
         "Chave Pix não reconhecida. Use CPF, CNPJ, e-mail, celular com +55 ou a chave aleatória."
     )
+
+
+# ---------- Documentos: CPF (voluntário) e CNPJ (ONG) ----------
+
+def cpf(valor) -> str:
+    """CPF com dígitos verificadores corretos. Guardado só com os números."""
+    numeros = _so_digitos(valor)
+    if not _cpf_valido(numeros):
+        raise DadoInvalido("CPF inválido. Confira os 11 números.")
+    return numeros
+
+
+def cnpj(valor) -> str:
+    """CNPJ com dígitos verificadores corretos. Guardado só com os números."""
+    numeros = _so_digitos(valor)
+    if not _cnpj_valido(numeros):
+        raise DadoInvalido("CNPJ inválido. Confira os 14 números.")
+    return numeros
+
+
+def so_numeros(valor) -> str:
+    """Só os números de um texto (ex.: para comparar um CNPJ já gravado)."""
+    return _so_digitos(valor)
+

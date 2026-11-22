@@ -32,6 +32,7 @@ type ApiUser = {
   photo?: string | null;
   notifications?: boolean;
   supporter?: boolean;
+  cpfMascarado?: string | null;
 };
 
 type ApiOrg = Omit<Organization, "id" | "user_id"> & {
@@ -128,6 +129,7 @@ function mapUser(user: ApiUser, remember = true): Account {
     remember,
     notifications: user.notifications !== false,
     supporter: user.supporter === true,
+    cpfMascarado: user.cpfMascarado ?? undefined,
   };
 }
 
@@ -286,6 +288,8 @@ export const repository = {
       state: string;
       cep: string;
       phone: string;
+      /** CPF da pessoa voluntária (com ou sem máscara). */
+      cpf: string;
     },
     remember = true,
   ) {
@@ -309,6 +313,9 @@ export const repository = {
           name: values.responsible,
           email: values.email,
           password: values.password,
+          // Conferido já no cadastro da conta: se o CNPJ estiver em uso, a
+          // conta nem é criada (não sobra conta de ONG pela metade).
+          cnpj: values.cnpj,
           city: values.city,
           state: values.state,
           cep: values.cep,
@@ -361,6 +368,14 @@ export const repository = {
         cep: values.cep,
         pixKey: values.pixKey,
       }),
+    });
+  },
+
+  /** Etapa 1 do cadastro da ONG: o CNPJ é válido e ainda não está no SETHO? */
+  checkCnpj(cnpj: string) {
+    return api<{ cnpj: string; disponivel: boolean }>("/auth/cnpj-disponivel", {
+      method: "POST",
+      body: JSON.stringify({ cnpj }),
     });
   },
 
