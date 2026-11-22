@@ -535,6 +535,13 @@ button[aria-busy="true"] {
     line-height: 1.6
 }
 
+.vaga-encerrada {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #ebebe5;
+    color: #555
+}
+
 .status-encerrado {
     background: #ebebe5;
     color: #767970

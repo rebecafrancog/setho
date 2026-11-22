@@ -81,7 +81,10 @@ export interface Opportunity {
   title: string;
   description: string;
   category: string;
+  /** Data de início (AAAA-MM-DD). */
   date: string;
+  /** Data de término estimada (RN03). Vagas antigas: igual ao início. */
+  endDate?: string;
   time: string;
   location: string;
   slots: number;

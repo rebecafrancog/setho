@@ -262,11 +262,14 @@ export const repository = {
           data.registrations = registrations.map(mapRegistration);
           data.favorites = favorites.map((org) => sid(org.id));
         } else {
-          const [notices, own, donations, registrations] = await Promise.all([
+          const [notices, own, donations, registrations, minhasVagas] = await Promise.all([
             api<ApiNotification[]>("/api/me/notifications"),
             api<ApiOrg>("/api/ong/profile").catch(() => null),
             api<ApiDonation[]>("/api/ong/donations"),
             api<ApiRegistration[]>("/api/ong/registrations"),
+            // Todas as vagas da ONG, inclusive as encerradas (o mural público
+            // só traz as ativas): a ONG precisa delas para poder reabrir.
+            api<ApiItem<Opportunity>[]>("/api/ong/opportunities").catch(() => []),
           ]);
           data.notifications = notices.map(mapNotice);
           if (own) {
@@ -274,6 +277,11 @@ export const repository = {
             if (!data.orgs.some((org) => org.id === mapped.id))
               data.orgs.push(mapped);
             session.org = mapped.id;
+            const minhas = minhasVagas.map((o) => mapItem<Opportunity>(o));
+            data.opportunities = [
+              ...data.opportunities.filter((o) => o.org !== mapped.id),
+              ...minhas,
+            ];
           }
           data.donations = donations.map(mapDonation);
           data.registrations = registrations.map(mapRegistration);

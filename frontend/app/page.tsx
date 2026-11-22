@@ -62,6 +62,7 @@ import {
   NoticeCard,
   SupporterBadge,
   donationCode,
+  periodoDaVaga,
   type StatItem,
 } from "./user-ui";
 import { useHashRoute, go } from "./hooks/use-hash-route";
@@ -648,6 +649,7 @@ export default function App() {
   } else if (page === "voluntariado") {
     const list = db.opportunities.filter(
       (v) =>
+        v.status !== "Encerrado" &&
         (!id || v.org === id) &&
         match({
           ...db.orgs.find((o) => o.id === v.org),
@@ -749,7 +751,11 @@ export default function App() {
             )}
           </TabsContent>
           <TabsContent value="voluntariado">
-            {opportunities(db.opportunities.filter((n) => n.org === id))}
+            {opportunities(
+              db.opportunities.filter(
+                (n) => n.org === id && n.status !== "Encerrado",
+              ),
+            )}
           </TabsContent>
         </Tabs>
       </>
@@ -1002,7 +1008,11 @@ export default function App() {
     const v = db.opportunities.find((v) => v.id === id),
       count = v ? Number(v.slots) - Number(v.available_slots ?? v.slots) : 0,
       joined = mineReg.some((r) => r.opportunity === id),
-      vo = db.orgs.find((o) => o.id === v?.org);
+      vo = db.orgs.find((o) => o.id === v?.org),
+      // A ONG dona da vaga vê "Encerrar/Reabrir vaga" no lugar da inscrição.
+      dona = admin && !!own && v?.org === own.id,
+      encerrada = v?.status === "Encerrado",
+      whatsappOng = vo ? linkWhatsApp(vo.phone, "Olá! Vi a vaga \"" + (v?.title ?? "") + "\" no SETHO e gostaria de mais informações.") : null;
     body =
       v && vo ? (
         <>
@@ -1017,7 +1027,7 @@ export default function App() {
           <div className="opportunity-facts">
             <p>
               <CalendarDays size={19} />
-              {date(v.date)}
+              {periodoDaVaga(v)}
               <span>·</span>
               {v.time}
             </p>
@@ -1030,7 +1040,26 @@ export default function App() {
               {Math.max(0, v.slots - count)} vagas disponíveis
             </p>
           </div>
+          {encerrada && (
+            <p className="note vaga-encerrada">
+              Esta vaga foi encerrada pela ONG e não aceita novas inscrições.
+            </p>
+          )}
           <p>{v.description}</p>
+          <h2>Contato da ONG</h2>
+          {whatsappOng ? (
+            <a
+              className="secondary whatsapp-link"
+              href={whatsappOng}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <MessageCircle size={18} />
+              Falar com a ONG no WhatsApp · {formatarTelefone(vo.phone)}
+            </a>
+          ) : (
+            <p className="note">A ONG ainda não informou um contato.</p>
+          )}
           <h2>Requisitos</h2>
           <ul className="requirements">
             {v.requirements
@@ -1040,21 +1069,49 @@ export default function App() {
                 <li key={r}>{r}</li>
               ))}
           </ul>
-          <button
-            className="primary"
-            disabled={joined || count >= Number(v.slots)}
-            onClick={async () => {
-              if (!requireLogin()) return;
-              if (await run(() => repository.registerVolunteer(id)))
-                go("sucesso/voluntariado");
-            }}
-          >
-            {joined
-              ? "Você já está inscrito"
-              : count >= v.slots
-                ? "Vagas preenchidas"
-                : "Quero me voluntariar"}
-          </button>
+          {dona ? (
+            <button
+              className={encerrada ? "primary" : "secondary"}
+              onClick={() => {
+                if (
+                  !encerrada &&
+                  !window.confirm(
+                    "Encerrar esta vaga? Ela sai do mural e não aceita novas inscrições. Você pode reabrir depois.",
+                  )
+                )
+                  return;
+                void run(
+                  () =>
+                    repository.saveItem(
+                      "opportunities",
+                      { status: encerrada ? "Ativo" : "Encerrado" },
+                      v.id,
+                    ),
+                  encerrada ? "Vaga reaberta." : "Vaga encerrada.",
+                );
+              }}
+            >
+              {encerrada ? "Reabrir vaga" : "Encerrar vaga"}
+            </button>
+          ) : (
+            <button
+              className="primary"
+              disabled={joined || encerrada || count >= Number(v.slots)}
+              onClick={async () => {
+                if (!requireLogin()) return;
+                if (await run(() => repository.registerVolunteer(id)))
+                  go("sucesso/voluntariado");
+              }}
+            >
+              {joined
+                ? "Você já está inscrito"
+                : encerrada
+                  ? "Vaga encerrada"
+                  : count >= v.slots
+                    ? "Vagas preenchidas"
+                    : "Quero me voluntariar"}
+            </button>
+          )}
         </>
       ) : (
         empty("Oportunidade não encontrada")
@@ -2084,7 +2141,8 @@ export default function App() {
           field("title", "Título"),
           field("description", "Descrição", "textarea"),
           { key: "category", label: "Categoria", options: categories },
-          field("date", "Data", "date"),
+          field("date", "Data de início", "date"),
+          field("endDate", "Data de término (estimada)", "date"),
           field("time", "Horário", "time"),
           field("location", "Local"),
           field("slots", "Quantidade de vagas", "number"),
@@ -2139,6 +2197,8 @@ export default function App() {
                 (v.date || v.deadline) < new Date().toISOString().slice(0, 10)
               )
                 throw Error("Escolha uma data futura.");
+              if (v.endDate && v.endDate < v.date)
+                throw Error("A data de término não pode ser antes da data de início.");
               await repository.saveItem(
                 type,
                 v,

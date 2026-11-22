@@ -24,7 +24,7 @@ O SETHO reúne os dois lados num só lugar e dá às ONGs uma ferramenta de IA p
 **Para ONGs (conta de ONG)**
 - Cadastro da ONG em 4 etapas, com **ajuda da IA** para escrever história, descrição, missão e principais necessidades.
 - Edição do perfil (logo, capa, missão, história, principais necessidades e **chave Pix** para receber doações direto na conta da ONG), com **ajuda da IA** para melhorar ou corrigir os textos.
-- Publicar e editar necessidades, projetos e vagas.
+- Publicar e editar necessidades, projetos e vagas (com data de início e de término estimada), e **encerrar ou reabrir vagas**.
 - Ver doações recebidas e voluntários inscritos (com o WhatsApp de cada um), e atualizar o status de cada inscrição.
 - **Confirmar as doações por Pix**: a ONG confere o extrato do banco e marca cada Pix como recebido ou não recebido. Só as doações confirmadas contam na meta e nos totais.
 - **Assistente de Escrita com IA:** cria posts para Instagram, WhatsApp ou site, revisa textos e reescreve descrições.
@@ -57,7 +57,7 @@ O frontend conversa com o backend e, para o CEP, com o ViaCEP (API pública, sem
 | Banco de dados | PostgreSQL no Supabase (SQLite em memória nos testes e na demonstração) | [`backend/migrations/`](backend/migrations/) |
 | IA | Gemini (`gemini-3.5-flash-lite`) via SDK `google-genai` | [`backend/ia_service.py`](backend/ia_service.py) |
 | E-mail | Gmail (SMTP) e Brevo (API) | [`backend/email_service.py`](backend/email_service.py) |
-| Testes | pytest (207 testes) | [`backend/tests/`](backend/tests/) |
+| Testes | pytest (219 testes) | [`backend/tests/`](backend/tests/) |
 
 ## Inteligência Artificial
 
@@ -195,7 +195,7 @@ cd backend
 .\venv\Scripts\python.exe -m pytest
 ```
 
-São 207 testes, que rodam num banco temporário, sem tocar no Supabase, sem enviar e-mails e sem chamar a IA (essas partes são substituídas por *mocks*):
+São 219 testes, que rodam num banco temporário, sem tocar no Supabase, sem enviar e-mails e sem chamar a IA (essas partes são substituídas por *mocks*):
 
 | Arquivo | O que verifica |
 | --- | --- |
@@ -214,6 +214,7 @@ São 207 testes, que rodam num banco temporário, sem tocar no Supabase, sem env
 | `test_recuperacao_whatsapp.py` | Código pelo WhatsApp da conta, mesma resposta exista ou não a conta, formato da Meta e da Twilio, ordem dos provedores, plano B no terminal |
 | `test_recuperacao_sms.py` | Código por SMS, fixo recebe por e-mail, formato da Twilio, plano B, tela só mostra as formas configuradas |
 | `test_exclusao_conta.py` | Excluir a conta: senha obrigatória, voluntário apagado, doações sem nome, ONG fora do catálogo e anonimizada, e-mail/CPF/CNPJ liberados |
+| `test_vaga_encerrar_e_datas.py` | Encerrar e reabrir vaga (só a ONG dona), vaga encerrada sem inscrições, data de término obrigatória e não antes do início |
 | `test_confirmacao_doacao.py` | Doação por Pix fica pendente até a ONG confirmar; só confirmadas somam na meta; só a ONG dona confirma |
 | `test_config.py` | Configuração do banco |
 | `test_producao.py` | CORS e IP real atrás do proxy (Render) |

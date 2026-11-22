@@ -8,7 +8,18 @@ from flask_jwt_extended import jwt_required
 
 from authz import current_identity, require_ong
 from models import Organization, Opportunity, User, add_notification, db
-from validacao import cep, chave_pix, cnpj, data_futura, so_numeros, uf, vagas, whatsapp
+from validacao import (
+    cep,
+    chave_pix,
+    cnpj,
+    data_de_termino,
+    data_futura,
+    so_numeros,
+    status_vaga,
+    uf,
+    vagas,
+    whatsapp,
+)
 
 ong_bp = Blueprint("ong", __name__, url_prefix="/api/ong")
 
@@ -126,7 +137,7 @@ def create_opportunity():
         return jsonify({"error": "Cadastre os dados da sua ONG antes de publicar vagas"}), 400
 
     data = request.get_json() or {}
-    required = ["title", "description", "category", "date", "time", "location", "slots"]
+    required = ["title", "description", "category", "date", "endDate", "time", "location", "slots"]
     if not all(k in data and data[k] not in (None, "") for k in required):
         return jsonify({"error": "Todos os campos obrigatórios devem ser preenchidos"}), 400
 
@@ -136,6 +147,7 @@ def create_opportunity():
         description=data["description"],
         category=data["category"],
         date=data_futura(data["date"], "A data da vaga"),
+        end_date=data_de_termino(data["endDate"], str(data["date"]).strip()),
         time=data["time"],
         location=data["location"],
         slots=vagas(data["slots"]),
@@ -165,11 +177,21 @@ def update_opportunity(opp_id):
         return jsonify({"error": "Oportunidade não encontrada nesta ONG"}), 404
 
     data = request.get_json() or {}
-    for field in ["title", "description", "category", "time", "location", "requirements", "status"]:
+    for field in ["title", "description", "category", "time", "location", "requirements"]:
         if field in data:
             setattr(opportunity, field, data[field])
+    # "Encerrar vaga" / "Reabrir vaga" (US02, RN02). Vaga encerrada sai do
+    # mural e não aceita inscrições (ver routes/volunteer.py).
+    if "status" in data:
+        opportunity.status = status_vaga(data["status"])
     if "date" in data:
         opportunity.date = data_futura(data["date"], "A data da vaga", atual=opportunity.date)
+    if "endDate" in data or "date" in data:
+        opportunity.end_date = data_de_termino(
+            data.get("endDate") or opportunity.end_date or opportunity.date,
+            opportunity.date,
+            atual=opportunity.end_date,
+        )
     if "slots" in data:
         opportunity.slots = vagas(data["slots"])
     db.session.commit()

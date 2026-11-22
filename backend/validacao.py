@@ -204,3 +204,23 @@ def so_numeros(valor) -> str:
     """Só os números de um texto (ex.: para comparar um CNPJ já gravado)."""
     return _so_digitos(valor)
 
+
+# ---------- Vagas de voluntariado ----------
+
+STATUS_VAGA = ("Ativo", "Encerrado")
+
+
+def data_de_termino(valor, inicio: str, atual: str | None = None) -> str:
+    """Data de término estimada da vaga (RN03): futura e não antes do início."""
+    termino = data_futura(valor, "A data de término", atual)
+    if termino < inicio:  # AAAA-MM-DD: comparar o texto é comparar as datas
+        raise DadoInvalido("A data de término não pode ser antes da data de início.")
+    return termino
+
+
+def status_vaga(valor) -> str:
+    """Só a ONG muda o status (RN02): "Ativo" (aberta) ou "Encerrado"."""
+    if valor not in STATUS_VAGA:
+        raise DadoInvalido("Status inválido: use Ativo ou Encerrado.")
+    return valor
+

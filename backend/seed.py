@@ -55,8 +55,8 @@ ONGS = [
             {"title": "Laboratório de Informática Comunitário", "description": "Montar uma sala com 10 computadores para aulas de programação e inclusão digital.", "objective": "Ensinar lógica de programação e uso seguro da internet para 60 jovens por semestre.", "audience": "Jovens de 12 a 17 anos", "goal": 15000, "raised": 6200, "deadline": em_dias(120)},
         ],
         "opportunities": [
-            {"title": "Monitor de reforço escolar", "description": "Ajude crianças do ensino fundamental com leitura e matemática.", "category": "Educação", "date": em_dias(7), "time": "14:00", "location": "Sede do Instituto, Mangabeira", "slots": 6, "requirements": "Maior de 16 anos. Paciência com crianças. Disponibilidade de 2 horas"},
-            {"title": "Oficina de programação para iniciantes", "description": "Apoie a turma de introdução à programação com Scratch.", "category": "Educação", "date": em_dias(14), "time": "09:00", "location": "Laboratório do Instituto", "slots": 3, "requirements": "Conhecimento básico de programação. Gostar de ensinar"},
+            {"title": "Monitor de reforço escolar", "description": "Ajude crianças do ensino fundamental com leitura e matemática.", "category": "Educação", "date": em_dias(7), "end_date": em_dias(7), "time": "14:00", "location": "Sede do Instituto, Mangabeira", "slots": 6, "requirements": "Maior de 16 anos. Paciência com crianças. Disponibilidade de 2 horas"},
+            {"title": "Oficina de programação para iniciantes", "description": "Apoie a turma de introdução à programação com Scratch.", "category": "Educação", "date": em_dias(14), "end_date": em_dias(14), "time": "09:00", "location": "Laboratório do Instituto", "slots": 3, "requirements": "Conhecimento básico de programação. Gostar de ensinar"},
         ],
     },
     {
@@ -83,7 +83,7 @@ ONGS = [
             {"title": "Mutirão de castração", "description": "Castração gratuita de 100 animais de famílias de baixa renda.", "objective": "Controlar a população de animais de rua de forma ética.", "audience": "Famílias de baixa renda do Bessa", "goal": 9000, "raised": 2100, "deadline": em_dias(90)},
         ],
         "opportunities": [
-            {"title": "Feira de adoção", "description": "Ajude na organização e no atendimento das famílias na feira de adoção.", "category": "Animais", "date": em_dias(10), "time": "08:00", "location": "Praça do Bessa", "slots": 8, "requirements": "Gostar de animais. Boa comunicação"},
+            {"title": "Feira de adoção", "description": "Ajude na organização e no atendimento das famílias na feira de adoção.", "category": "Animais", "date": em_dias(10), "end_date": em_dias(10), "time": "08:00", "location": "Praça do Bessa", "slots": 8, "requirements": "Gostar de animais. Boa comunicação"},
         ],
     },
     {
@@ -108,7 +108,7 @@ ONGS = [
         ],
         "projects": [],
         "opportunities": [
-            {"title": "Tarde de jogos e música", "description": "Passe uma tarde jogando dominó, cantando e conversando com os idosos.", "category": "Idosos", "date": em_dias(5), "time": "15:00", "location": "Sede da Viver Bem, Centro", "slots": 10, "requirements": "Simpatia. Disponibilidade de 3 horas"},
+            {"title": "Tarde de jogos e música", "description": "Passe uma tarde jogando dominó, cantando e conversando com os idosos.", "category": "Idosos", "date": em_dias(5), "end_date": em_dias(5), "time": "15:00", "location": "Sede da Viver Bem, Centro", "slots": 10, "requirements": "Simpatia. Disponibilidade de 3 horas"},
         ],
     },
 ]

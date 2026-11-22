@@ -210,7 +210,10 @@ class Opportunity(db.Model):
     title = db.Column(db.String(150), nullable=False)
     description = db.Column(db.Text, nullable=False)
     category = db.Column(db.String(50), nullable=False)
-    date = db.Column(db.String(20), nullable=False)
+    date = db.Column(db.String(20), nullable=False)  # data de início
+    # Data de término estimada (RN03). Vagas antigas, de antes deste campo,
+    # recebem a própria data de início (ver a migração a3c5e7f9b1d2).
+    end_date = db.Column(db.String(20), nullable=True)
     time = db.Column(db.String(10), nullable=False)
     location = db.Column(db.String(200), nullable=False)
     slots = db.Column(db.Integer, nullable=False)
@@ -230,6 +233,7 @@ class Opportunity(db.Model):
             "description": self.description,
             "category": self.category,
             "date": self.date,
+            "endDate": self.end_date or self.date,
             "time": self.time,
             "location": self.location,
             "slots": self.slots,

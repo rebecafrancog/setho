@@ -23,6 +23,13 @@ export const donationCode = "SETHO-DEMONSTRACAO-SEM-VALOR-DE-PAGAMENTO";
  * entre cidades de mesmo nome (há "São José" em vários estados). */
 export const cityOf = (org: Pick<Organization, "city" | "state">) =>
   org.city + (org.state ? "/" + org.state : "");
+/** "15/12/2026" ou, com término diferente, "15/12/2026 a 20/12/2026". */
+export const periodoDaVaga = (vaga: Pick<Opportunity, "date" | "endDate">) => {
+  const dia = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("pt-BR");
+  return vaga.endDate && vaga.endDate !== vaga.date
+    ? `${dia(vaga.date)} a ${dia(vaga.endDate)}`
+    : dia(vaga.date);
+};
 /** "Mangabeira · João Pessoa/PB" (o bairro só aparece se existir). */
 const placeOf = (org: Organization) =>
   (org.district ? org.district + " · " : "") + cityOf(org);
@@ -141,10 +148,11 @@ export function OpportunityCard({
           </p>
           <p>
             <CalendarDays size={12} />
-            {new Date(item.date + "T12:00:00").toLocaleDateString(
-              "pt-BR",
-            )} · {item.time}
+            {periodoDaVaga(item)} · {item.time}
           </p>
+          {item.status === "Encerrado" && !registration && (
+            <span className="status-badge status-encerrado">Encerrada</span>
+          )}
           {registration ? (
             <span
               className={

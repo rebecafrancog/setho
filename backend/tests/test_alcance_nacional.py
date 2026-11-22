@@ -24,6 +24,7 @@ def _publicar_vaga(client, ong):
     r = client.post("/api/ong/opportunities", headers=ong, json={
         "title": "Mutirão de leitura", "description": "Leitura com as crianças.",
         "category": "Educação", "date": (date.today() + timedelta(days=10)).isoformat(),
+        "endDate": (date.today() + timedelta(days=11)).isoformat(),
         "time": "09:00", "location": "Sede da ONG", "slots": 5,
     })
     assert r.status_code == 201
