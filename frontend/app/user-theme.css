@@ -755,9 +755,17 @@ button[aria-busy="true"] {
     border: 3px solid #fffef9
 }
 
+/* Página da ONG e da vaga: só o LOGO sobe para dentro da capa (metade dele,
+   como foto de perfil). O nome, a cidade e a causa ficam logo abaixo da
+   foto, sobre o fundo claro: assim o texto é legível com qualquer capa. */
 .cause-cover+.organization-identity {
-    margin-top: -20px;
+    margin-top: -31px;
+    align-items: flex-start;
     position: relative
+}
+
+.cause-cover+.organization-identity>div {
+    margin-top: 37px
 }
 
 .organization-identity h3 {
