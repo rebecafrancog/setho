@@ -373,18 +373,61 @@ button[aria-busy="true"] {
     line-height: 1.7
 }
 
-.supporter-thanks,
-.supporter-pending {
+/* Caixa de situação do selo: ícone à esquerda e o texto num bloco só,
+   em linhas (o flex fica só entre o ícone e o texto). */
+.supporter-status {
     display: flex;
     align-items: flex-start;
-    gap: 8px;
-    padding: 14px;
+    gap: 12px;
+    padding: 16px;
     border-radius: 10px;
+    border: 1px solid #d6e5cc;
     background: #edf3e4;
     color: #2f5d35
 }
 
+.supporter-status>svg {
+    flex-shrink: 0;
+    margin-top: 1px
+}
+
+.supporter-status>div {
+    flex: 1;
+    min-width: 0
+}
+
+.supporter-status b {
+    display: block;
+    font-size: 15px;
+    margin-bottom: 4px
+}
+
+.supporter-status p {
+    margin: 8px 0 0;
+    font-size: 13px;
+    line-height: 1.5
+}
+
+.supporter-status dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 12px;
+    margin: 8px 0 0;
+    font-size: 13px
+}
+
+.supporter-status dt {
+    opacity: .8
+}
+
+.supporter-status dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere
+}
+
 .supporter-pending {
+    border-color: #f0d9a8;
     background: #fdf6e7;
     color: #6b4a00
 }

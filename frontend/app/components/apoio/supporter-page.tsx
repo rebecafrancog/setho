@@ -6,7 +6,7 @@
  * e o pedido fica esperando a equipe SETHO conferir (ver AdminPanel).
  */
 import { useEffect, useState } from "react";
-import { BadgeCheck, ExternalLink, HeartHandshake } from "lucide-react";
+import { BadgeCheck, Clock, ExternalLink, HeartHandshake } from "lucide-react";
 import { toast } from "sonner";
 import type { Account } from "../../models/setho";
 import {
@@ -98,18 +98,32 @@ export function SupporterPage({
           {link("entrar", "Entrar")}
         </>
       ) : user.supporter ? (
-        <p className="supporter-thanks">
-          <BadgeCheck size={18} /> Você já é Apoiador SETHO. Obrigado por
-          ajudar a manter a plataforma!
-        </p>
+        <div className="supporter-status supporter-thanks">
+          <BadgeCheck size={22} aria-hidden="true" />
+          <div>
+            <b>Você já é Apoiador SETHO</b>
+            <p>Obrigado por ajudar a manter a plataforma!</p>
+          </div>
+        </div>
       ) : carregando ? (
         <p className="note">Carregando…</p>
       ) : pedido?.status === "pendente" ? (
-        <p className="supporter-pending" role="status">
-          Seu pedido de {pedido.date} está em análise. A equipe SETHO vai
-          conferir o apoio feito com o e-mail <b>{pedido.apoiaEmail}</b> e você
-          recebe uma notificação.
-        </p>
+        <div className="supporter-status supporter-pending" role="status">
+          <Clock size={22} aria-hidden="true" />
+          <div>
+            <b>Pedido em análise</b>
+            <dl>
+              <dt>Enviado em</dt>
+              <dd>{pedido.date}</dd>
+              <dt>E-mail do Apoia.se</dt>
+              <dd>{pedido.apoiaEmail}</dd>
+            </dl>
+            <p>
+              A equipe SETHO vai conferir o seu apoio. Você recebe uma
+              notificação quando o selo for liberado.
+            </p>
+          </div>
+        </div>
       ) : (
         <form
           className="form"
