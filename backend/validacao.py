@@ -108,3 +108,68 @@ def whatsapp(valor) -> str:
     if len(numeros) not in (10, 11) or numeros[0] == "0" or numeros[:2] < "11":
         raise DadoInvalido("Informe o WhatsApp com DDD, por exemplo (83) 99999-0000.")
     return numeros
+
+
+# ---------- Nomes e senha (cadastro de contas e ONGs) ----------
+
+SENHA_MINIMA = 8
+SENHA_MAXIMA = 128
+# Senhas que aparecem no topo das listas de senhas vazadas: são as primeiras
+# que um programa de força bruta tenta.
+SENHAS_COMUNS = {
+    "12345678", "123456789", "1234567890", "87654321", "12341234", "11111111",
+    "00000000", "senha123", "senha1234", "senha12345", "mudar123", "password1",
+    "password123", "qwerty123", "abc12345", "abcd1234", "a1234567", "admin123",
+    "brasil123", "iloveyou1", "setho123", "setho1234",
+}
+
+
+def _texto_limpo(valor) -> str:
+    """Tira espaços do começo e do fim e junta espaços repetidos."""
+    return " ".join(str(valor or "").split())
+
+
+def nome_pessoa(valor, campo: str = "O nome") -> str:
+    """Nome de pessoa (ou de cidade): só letras, com espaço, ' - ou . entre elas.
+
+    Aceita acentos e nomes como "Maria da Silva", "D'Ávila", "Ana-Clara".
+    Recusa números e símbolos: "12345" ou "@@@" não são nomes.
+    """
+    texto = _texto_limpo(valor)
+    if any(not (c.isalpha() or c in " '-.") for c in texto):
+        raise DadoInvalido(f"{campo} deve ter apenas letras, sem números ou símbolos.")
+    if sum(c.isalpha() for c in texto) < 2 or len(texto) > 120:
+        raise DadoInvalido(f"{campo} precisa ter entre 2 e 120 letras.")
+    return texto
+
+
+def nome_cidade(valor) -> str:
+    return nome_pessoa(valor, "A cidade")
+
+
+def nome_ong(valor) -> str:
+    """Nome da ONG: precisa ter letras, mas pode ter números
+    ("Associação 13 de Maio")."""
+    texto = _texto_limpo(valor)
+    if sum(c.isalpha() for c in texto) < 2 or len(texto) > 150:
+        raise DadoInvalido("O nome da ONG precisa ter pelo menos 2 letras.")
+    return texto
+
+
+def senha_forte(senha, email: str = "") -> str:
+    """Senha NOVA (cadastro, troca e recuperação). As antigas continuam valendo.
+
+    Regras: 8 a 128 caracteres, com letras e números, fora da lista de senhas
+    comuns e diferente do e-mail.
+    """
+    senha = str(senha or "")
+    if len(senha) < SENHA_MINIMA:
+        raise DadoInvalido(f"A senha precisa ter pelo menos {SENHA_MINIMA} caracteres.")
+    if len(senha) > SENHA_MAXIMA:
+        raise DadoInvalido(f"A senha pode ter no máximo {SENHA_MAXIMA} caracteres.")
+    if not any(c.isalpha() for c in senha) or not any(c.isdigit() for c in senha):
+        raise DadoInvalido("A senha precisa ter letras e números.")
+    usuario_email = str(email or "").lower().split("@")[0]
+    if senha.lower() in SENHAS_COMUNS or (usuario_email and senha.lower() in (usuario_email, str(email).lower())):
+        raise DadoInvalido("Essa senha é muito fácil de adivinhar. Escolha outra.")
+    return senha

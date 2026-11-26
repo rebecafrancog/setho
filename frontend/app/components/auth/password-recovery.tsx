@@ -6,6 +6,7 @@ import {toast} from 'sonner';
 import {Form, field} from '../../forms';
 import {go} from '../../hooks/use-hash-route';
 import {repository} from '../../services/repository';
+import {validarSenha} from '../../utils/validacao';
 
 /**
  * Página "Recuperar acesso", em duas etapas:
@@ -38,8 +39,8 @@ export function PasswordRecovery() {
       submit="Criar nova senha"
       fields={[
         field('code', 'Código de 6 dígitos'),
-        field('password', 'Nova senha', 'password'),
-        field('confirm', 'Confirmar nova senha', 'password'),
+        {...field('password', 'Nova senha', 'new-password'), check: (v: unknown) => validarSenha(v, email)},
+        field('confirm', 'Confirmar nova senha', 'new-password'),
       ]}
       onSubmit={async (v: any) => {
         const code = String(v.code).replace(/\D/g, '');

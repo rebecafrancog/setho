@@ -56,7 +56,7 @@ O frontend conversa com o backend e, para o CEP, com o ViaCEP (API pública, sem
 | Banco de dados | PostgreSQL no Supabase (SQLite em memória nos testes e na demonstração) | [`backend/migrations/`](backend/migrations/) |
 | IA | Gemini (`gemini-3.5-flash-lite`) via SDK `google-genai` | [`backend/ia_service.py`](backend/ia_service.py) |
 | E-mail | Gmail (SMTP) e Brevo (API) | [`backend/email_service.py`](backend/email_service.py) |
-| Testes | pytest (91 testes) | [`backend/tests/`](backend/tests/) |
+| Testes | pytest (115 testes) | [`backend/tests/`](backend/tests/) |
 
 ## Inteligência Artificial
 
@@ -190,7 +190,7 @@ cd backend
 .\venv\Scripts\python.exe -m pytest
 ```
 
-São 91 testes, que rodam num banco temporário, sem tocar no Supabase, sem enviar e-mails e sem chamar a IA (essas partes são substituídas por *mocks*):
+São 115 testes, que rodam num banco temporário, sem tocar no Supabase, sem enviar e-mails e sem chamar a IA (essas partes são substituídas por *mocks*):
 
 | Arquivo | O que verifica |
 | --- | --- |
@@ -203,6 +203,7 @@ São 91 testes, que rodam num banco temporário, sem tocar no Supabase, sem envi
 | `test_apoiador.py` | Selo Apoiador SETHO |
 | `test_config.py` | Configuração do banco |
 | `test_producao.py` | CORS e IP real atrás do proxy (Render) |
+| `test_nomes_senha.py` | Nomes sem números ou símbolos e regras de senha forte |
 
 ## Segurança
 
@@ -210,7 +211,8 @@ São 91 testes, que rodam num banco temporário, sem tocar no Supabase, sem envi
 - Login por **JWT**. Trocar ou redefinir a senha **encerra as sessões** nos outros aparelhos.
 - **Permissões por tipo de conta**: só ONGs acessam o painel e a IA, e cada ONG vê apenas os próprios dados.
 - **Limite de login**: 5 senhas erradas bloqueiam por 15 minutos.
-- **Validação no backend**: e-mail, senha, estado, CEP, WhatsApp, metas, datas, vagas e tamanho máximo de 6 MB por pedido.
+- **Senhas fortes**: toda senha nova precisa ter 8 caracteres ou mais, com letras e números, e não pode ser uma senha comum (como `senha123`) nem igual ao e-mail.
+- **Validação no backend**: e-mail, nomes (sem números ou símbolos), estado, CEP, WhatsApp, metas, datas, vagas e tamanho máximo de 6 MB por pedido.
 - **Privacidade**: o WhatsApp de um usuário só aparece para as ONGs das vagas em que ele se inscreveu.
 - Segredos no `.env`, fora do código e do GitHub.
 

@@ -8,7 +8,7 @@ from flask_jwt_extended import jwt_required
 
 from authz import current_identity, require_ong
 from models import Organization, Opportunity, User, add_notification, db
-from validacao import cep, data_futura, uf, vagas, whatsapp
+from validacao import cep, data_futura, nome_cidade, nome_ong, uf, vagas, whatsapp
 
 ong_bp = Blueprint("ong", __name__, url_prefix="/api/ong")
 
@@ -31,8 +31,8 @@ def setup_ong_profile():
 
     org = Organization(
         user_id=identity["id"],
-        name=data.get("name"),
-        city=data.get("city"),
+        name=nome_ong(data["name"]),
+        city=nome_cidade(data["city"]),
         district=data.get("district"),
         category=data.get("category"),
         description=data.get("description"),
@@ -73,9 +73,13 @@ def update_ong_profile():
         return jsonify({"error": "Cadastre os dados da sua ONG"}), 404
 
     data = request.get_json() or {}
-    for field in ["name", "city", "district", "category", "description", "mission", "history", "cover", "cnpj", "address"]:
+    for field in ["district", "category", "description", "mission", "history", "cover", "cnpj", "address"]:
         if field in data:
             setattr(org, field, data[field])
+    if "name" in data:
+        org.name = nome_ong(data["name"])
+    if "city" in data:
+        org.city = nome_cidade(data["city"])
     if "mainNeeds" in data:
         org.main_needs = data["mainNeeds"]
     if "state" in data:

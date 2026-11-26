@@ -3,7 +3,7 @@
 import pytest
 
 
-NOVO = {"name": "Nova", "email": "nova@setho.com", "password": "123456", "city": "Recife",
+NOVO = {"name": "Nova", "email": "nova@setho.com", "password": "Florescer2026", "city": "Recife",
         "state": "pe", "cep": "50030-000", "phone": "(81) 98888-0000", "role": "user"}
 
 

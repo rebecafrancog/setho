@@ -36,7 +36,7 @@ def test_ninguem_se_da_o_selo_pela_api(client, ong_b):
     assert _orgs(client)["Patas Solidárias"]["supporter"] is False
 
     r = client.post("/auth/register", json={
-        "name": "Nova", "email": "nova@setho.com", "password": "123456",
+        "name": "Nova", "email": "nova@setho.com", "password": "Florescer2026",
         "city": "Recife", "state": "PE", "cep": "50030000", "phone": "81988880000",
         "role": "user", "supporter": True})
     assert r.get_json()["user"]["supporter"] is False

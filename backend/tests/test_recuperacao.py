@@ -32,7 +32,7 @@ def pedir_codigo(client, caixa, email=EMAIL):
     return re.search(r"\b(\d{6})\b", caixa[-1]["texto"]).group(1)
 
 
-def redefinir(client, codigo, senha="novasenha", email=EMAIL):
+def redefinir(client, codigo, senha="NovaSenha9", email=EMAIL):
     return client.post("/auth/reset", json={"email": email, "code": codigo, "password": senha})
 
 
@@ -44,7 +44,7 @@ def test_fluxo_completo_troca_a_senha(client, caixa):
     codigo = pedir_codigo(client, caixa)
     assert caixa[-1]["para"] == EMAIL
     assert redefinir(client, codigo).status_code == 200
-    assert login(client, "novasenha") == 200
+    assert login(client, "NovaSenha9") == 200
     assert login(client, "123456") == 401
 
 
@@ -64,7 +64,7 @@ def test_banco_guarda_so_o_hash_do_codigo(app, client, caixa):
 def test_codigo_vale_uma_vez(client, caixa):
     codigo = pedir_codigo(client, caixa)
     assert redefinir(client, codigo).status_code == 200
-    assert redefinir(client, codigo, senha="outrasenha").status_code == 400
+    assert redefinir(client, codigo, senha="OutraSenha8").status_code == 400
 
 
 def test_codigo_expirado_e_recusado(app, client, caixa):
@@ -117,7 +117,7 @@ def test_redefinir_desconecta_os_outros_aparelhos(client, caixa):
 def test_trocar_senha_no_perfil_mantem_esta_sessao_e_encerra_as_outras(client):
     este_aparelho = auth(client, EMAIL)
     outro_aparelho = auth(client, EMAIL)
-    r = client.put("/auth/password", headers=este_aparelho, json={"password": "senhanova"})
+    r = client.put("/auth/password", headers=este_aparelho, json={"password": "SenhaNova7"})
     assert r.status_code == 200
     novo = {"Authorization": "Bearer " + r.get_json()["access_token"]}
     assert client.get("/auth/me", headers=novo).status_code == 200
