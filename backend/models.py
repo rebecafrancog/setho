@@ -33,6 +33,10 @@ class User(db.Model):
     state = db.Column(db.String(2), nullable=True)   # sigla: "PB"
     cep = db.Column(db.String(8), nullable=True)     # só números: "58055000"
     phone = db.Column(db.String(11), nullable=True)  # WhatsApp com DDD, só números
+    # CPF da conta de voluntário: só números, único. Fica vazio nas contas de
+    # ONG e nas contas criadas antes desta regra. Dado pessoal (LGPD): nunca
+    # sai pela API completo, só mascarado em to_dict().
+    cpf = db.Column(db.String(11), unique=True, nullable=True)
     photo = db.Column(ImageText, nullable=True)
     notifications_enabled = db.Column(db.Boolean, default=True)
     # Incrementado ao trocar a senha ou excluir a conta: todo JWT emitido
@@ -42,6 +46,9 @@ class User(db.Model):
     # da plataforma (campanha no Apoia.se). Marcado só pela equipe, com o
     # comando "flask --app app apoiador <email>"; ninguém altera pela API.
     supporter = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    # Equipe SETHO: pode aprovar pedidos de selo e dar/tirar o selo de qualquer
+    # conta pela "Área da equipe". Só muda pelo comando `flask --app app admin`.
+    is_admin = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -62,6 +69,9 @@ class User(db.Model):
             "photo": self.photo,
             "notifications": self.notifications_enabled,
             "supporter": bool(self.supporter),
+            "isAdmin": bool(self.is_admin),
+            # Só os 5 últimos números aparecem: "***.***.247-25".
+            "cpfMascarado": f"***.***.{self.cpf[6:9]}-{self.cpf[9:]}" if self.cpf else None,
         }
         org = Organization.query.filter_by(user_id=self.id).first()
         if org:
@@ -85,11 +95,15 @@ class Organization(db.Model):
     main_needs = db.Column(db.Text, nullable=True)
     image_url = db.Column(ImageText, nullable=True, default="/setho.jpeg")
     cover = db.Column(ImageText, nullable=True)
-    cnpj = db.Column(db.String(20), nullable=True)
+    # CNPJ: só números e único (dois cadastros não podem usar o mesmo).
+    cnpj = db.Column(db.String(20), unique=True, nullable=True)
     phone = db.Column(db.String(30), nullable=True)
     address = db.Column(db.String(255), nullable=True)
     state = db.Column(db.String(50), nullable=True)
     cep = db.Column(db.String(8), nullable=True)  # só números
+    # Chave Pix da ONG, já padronizada (validacao.chave_pix). As doações vão
+    # direto para a conta dela: o SETHO não recebe nem movimenta o dinheiro.
+    pix_key = db.Column(db.String(77), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     # Preenchido quando a conta da ONG é excluída: a ONG some do catálogo, mas
     # o histórico de quem doou continua consistente.
@@ -120,6 +134,7 @@ class Organization(db.Model):
             "address": self.address,
             "state": self.state,
             "cep": self.cep,
+            "pixKey": self.pix_key,
             # O selo é da conta dona da ONG (ver User.supporter).
             "supporter": bool(owner.supporter) if (owner := db.session.get(User, self.user_id)) else False,
         }
@@ -195,7 +210,10 @@ class Opportunity(db.Model):
     title = db.Column(db.String(150), nullable=False)
     description = db.Column(db.Text, nullable=False)
     category = db.Column(db.String(50), nullable=False)
-    date = db.Column(db.String(20), nullable=False)
+    date = db.Column(db.String(20), nullable=False)  # data de início
+    # Data de término estimada (RN03). Vagas antigas, de antes deste campo,
+    # recebem a própria data de início (ver a migração a3c5e7f9b1d2).
+    end_date = db.Column(db.String(20), nullable=True)
     time = db.Column(db.String(10), nullable=False)
     location = db.Column(db.String(200), nullable=False)
     slots = db.Column(db.Integer, nullable=False)
@@ -215,6 +233,7 @@ class Opportunity(db.Model):
             "description": self.description,
             "category": self.category,
             "date": self.date,
+            "endDate": self.end_date or self.date,
             "time": self.time,
             "location": self.location,
             "slots": self.slots,
@@ -254,6 +273,14 @@ class Registration(db.Model):
         }
 
 
+# Situação de uma doação. Pix de verdade (ONG com chave Pix) começa
+# "pendente" e só soma na meta quando a ONG confirma que o dinheiro chegou.
+# Pix de demonstração já nasce "confirmada".
+DOACAO_PENDENTE = "pendente"
+DOACAO_CONFIRMADA = "confirmada"
+DOACAO_NAO_RECEBIDA = "nao_recebida"
+
+
 class Donation(db.Model):
     __tablename__ = "donations"
 
@@ -266,18 +293,28 @@ class Donation(db.Model):
     target_id = db.Column(db.Integer, nullable=True)
     target_kind = db.Column(db.String(20), nullable=True)
     target_title = db.Column(db.String(150), nullable=True)
+    status = db.Column(
+        db.String(20), nullable=False, default=DOACAO_CONFIRMADA, server_default=DOACAO_CONFIRMADA
+    )
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
-    def to_dict(self):
-        return {
+    def to_dict(self, com_doador=False):
+        dados = {
             "id": self.id,
             "org": self.org_id,
             "user": self.user_id,
             "amount": money(self.amount),
             "target": self.target_id,
             "targetTitle": self.target_title,
+            "status": self.status,
             "date": self.created_at.strftime("%d/%m/%Y") if self.created_at else None,
         }
+        # Só a ONG que recebeu vê o nome de quem doou: é com ele que ela
+        # procura o Pix no extrato do banco antes de confirmar.
+        if com_doador:
+            doador = db.session.get(User, self.user_id) if self.user_id else None
+            dados["donorName"] = doador.name if doador else "Conta excluída"
+        return dados
 
 
 class Notification(db.Model):
@@ -308,6 +345,45 @@ class Favorite(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     org_id = db.Column(db.Integer, db.ForeignKey("organizations.id"), nullable=False)
+
+
+# Pedido do selo "Apoiador SETHO": a pessoa diz que apoiou no Apoia.se e
+# informa o e-mail usado lá; a equipe confere e aprova ou recusa.
+PEDIDO_PENDENTE = "pendente"
+PEDIDO_APROVADO = "aprovado"
+PEDIDO_RECUSADO = "recusado"
+
+
+class SupporterRequest(db.Model):
+    __tablename__ = "supporter_requests"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    # E-mail usado no Apoia.se (pode ser diferente do e-mail de login).
+    apoia_email = db.Column(db.String(120), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default=PEDIDO_PENDENTE, server_default=PEDIDO_PENDENTE)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    reviewed_at = db.Column(db.DateTime, nullable=True)
+
+    user = db.relationship("User")
+
+    def to_dict(self, para_equipe=False):
+        dados = {
+            "id": self.id,
+            "apoiaEmail": self.apoia_email,
+            "status": self.status,
+            "date": self.created_at.strftime("%d/%m/%Y") if self.created_at else None,
+        }
+        if para_equipe and self.user:
+            org = Organization.query.filter_by(user_id=self.user.id).first()
+            dados["account"] = {
+                "id": self.user.id,
+                "name": org.name if org else self.user.name,
+                "email": self.user.email,
+                "role": self.user.role,
+                "supporter": bool(self.user.supporter),
+            }
+        return dados
 
 
 class PasswordResetToken(db.Model):

@@ -21,15 +21,18 @@ export const REQUISITOS_SENHA = `Mínimo de ${SENHA_MINIMA} caracteres, com letr
 const limpar = (valor: unknown) => String(valor ?? '').trim().split(/\s+/).join(' ');
 const letras = (texto: string) => (texto.match(/\p{L}/gu) || []).length;
 
-/** Nome de pessoa: só letras, com espaço, ' - ou . entre elas ("D'Ávila", "Ana-Clara"). */
-export function validarNome(valor: unknown, campo = 'O nome') {
+/** Só letras, com espaço, ' - ou . entre elas ("D'Ávila", "Ana-Clara"). */
+function soLetras(valor: unknown, campo: string) {
   const texto = limpar(valor);
   if (/[^\p{L} '\-.]/u.test(texto)) return `${campo} deve ter apenas letras, sem números ou símbolos.`;
   if (letras(texto) < 2 || texto.length > 120) return `${campo} precisa ter entre 2 e 120 letras.`;
   return '';
 }
 
-export const validarCidade = (valor: unknown) => validarNome(valor, 'A cidade');
+// Recebem só o valor: o formulário chama check(valor, todosOsValores), e o
+// segundo argumento não pode virar o nome do campo na mensagem.
+export const validarNome = (valor: unknown) => soLetras(valor, 'O nome');
+export const validarCidade = (valor: unknown) => soLetras(valor, 'A cidade');
 
 /** Nome da ONG: pode ter números ("Associação 13 de Maio"), mas precisa de letras. */
 export function validarNomeOng(valor: unknown) {

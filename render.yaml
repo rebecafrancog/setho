@@ -45,3 +45,23 @@ services:
         sync: false
       - key: GMAIL_SENHA_APP
         sync: false
+      # Código de recuperação pelo WhatsApp (API oficial da Meta). Opcional:
+      # sem eles, o código aparece nos Logs do Render.
+      - key: WHATSAPP_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_ID
+        sync: false
+      - key: WHATSAPP_TEMPLATE
+        sync: false
+      # Ou pela Twilio (ambiente de testes do WhatsApp, sem Meta).
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_WHATSAPP_FROM
+        sync: false
+      - key: TWILIO_CONTENT_SID
+        sync: false
+      # Código de recuperação por SMS (Twilio): número da Twilio que envia.
+      - key: TWILIO_SMS_FROM
+        sync: false

@@ -8,6 +8,7 @@ Por que aqui e não só no formulário: qualquer pessoa pode chamar a API
 direto, sem passar pela tela. Quem garante as regras é o backend.
 """
 
+import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
@@ -173,3 +174,117 @@ def senha_forte(senha, email: str = "") -> str:
     if senha.lower() in SENHAS_COMUNS or (usuario_email and senha.lower() in (usuario_email, str(email).lower())):
         raise DadoInvalido("Essa senha é muito fácil de adivinhar. Escolha outra.")
     return senha
+
+# ---------- Chave Pix da ONG (doações vão direto para a conta dela) ----------
+
+def _cpf_valido(numeros: str) -> bool:
+    if len(numeros) != 11 or numeros == numeros[0] * 11:
+        return False
+    for tamanho in (9, 10):
+        soma = sum(int(numeros[i]) * (tamanho + 1 - i) for i in range(tamanho))
+        if (soma * 10 % 11) % 10 != int(numeros[tamanho]):
+            return False
+    return True
+
+
+def _cnpj_valido(numeros: str) -> bool:
+    if len(numeros) != 14 or numeros == numeros[0] * 14:
+        return False
+    pesos = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+    for tamanho, pesos_usados in ((12, pesos), (13, [6] + pesos)):
+        resto = sum(int(numeros[i]) * pesos_usados[i] for i in range(tamanho)) % 11
+        if (0 if resto < 2 else 11 - resto) != int(numeros[tamanho]):
+            return False
+    return True
+
+
+_EVP = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def chave_pix(valor) -> str | None:
+    """Chave Pix nos formatos do Banco Central, já padronizada.
+
+    - e-mail: em minúsculas;
+    - chave aleatória: o código de 36 caracteres, em minúsculas;
+    - celular: +55 + DDD + número ("+5583999990000"). Precisa começar com +55
+      ou ter parênteses no DDD, para não ser confundido com um CPF;
+    - CPF (11 números) e CNPJ (14 números): só os números, com os dígitos
+      verificadores conferidos.
+    Vazio = a ONG não recebe por Pix (a tela mostra o Pix de demonstração).
+    """
+    texto = str(valor or "").strip()
+    if not texto:
+        return None
+    if "@" in texto:
+        email = texto.lower()
+        if len(email) > 77 or not _EMAIL.match(email):
+            raise DadoInvalido("A chave Pix de e-mail parece incompleta. Confira o endereço.")
+        return email
+    if _EVP.match(texto.lower()):
+        return texto.lower()
+    numeros = _so_digitos(texto)
+    if texto.startswith("+") or "(" in texto:
+        if numeros.startswith("55"):
+            numeros = numeros[2:]
+        if len(numeros) not in (10, 11) or numeros[0] == "0" or numeros[:2] < "11":
+            raise DadoInvalido("A chave Pix de celular precisa ter DDD, por exemplo +55 83 99999-0000.")
+        return "+55" + numeros
+    if len(numeros) == 11 and not any(c.isalpha() for c in texto):
+        if not _cpf_valido(numeros):
+            raise DadoInvalido(
+                "Esse CPF não é válido. Se a chave for um celular, escreva com +55, "
+                "por exemplo +55 83 99999-0000."
+            )
+        return numeros
+    if len(numeros) == 14 and not any(c.isalpha() for c in texto):
+        if not _cnpj_valido(numeros):
+            raise DadoInvalido("Esse CNPJ não é válido. Confira os números da chave Pix.")
+        return numeros
+    raise DadoInvalido(
+        "Chave Pix não reconhecida. Use CPF, CNPJ, e-mail, celular com +55 ou a chave aleatória."
+    )
+
+
+# ---------- Documentos: CPF (voluntário) e CNPJ (ONG) ----------
+
+def cpf(valor) -> str:
+    """CPF com dígitos verificadores corretos. Guardado só com os números."""
+    numeros = _so_digitos(valor)
+    if not _cpf_valido(numeros):
+        raise DadoInvalido("CPF inválido. Confira os 11 números.")
+    return numeros
+
+
+def cnpj(valor) -> str:
+    """CNPJ com dígitos verificadores corretos. Guardado só com os números."""
+    numeros = _so_digitos(valor)
+    if not _cnpj_valido(numeros):
+        raise DadoInvalido("CNPJ inválido. Confira os 14 números.")
+    return numeros
+
+
+def so_numeros(valor) -> str:
+    """Só os números de um texto (ex.: para comparar um CNPJ já gravado)."""
+    return _so_digitos(valor)
+
+
+# ---------- Vagas de voluntariado ----------
+
+STATUS_VAGA = ("Ativo", "Encerrado")
+
+
+def data_de_termino(valor, inicio: str, atual: str | None = None) -> str:
+    """Data de término estimada da vaga (RN03): futura e não antes do início."""
+    termino = data_futura(valor, "A data de término", atual)
+    if termino < inicio:  # AAAA-MM-DD: comparar o texto é comparar as datas
+        raise DadoInvalido("A data de término não pode ser antes da data de início.")
+    return termino
+
+
+def status_vaga(valor) -> str:
+    """Só a ONG muda o status (RN02): "Ativo" (aberta) ou "Encerrado"."""
+    if valor not in STATUS_VAGA:
+        raise DadoInvalido("Status inválido: use Ativo ou Encerrado.")
+    return valor
+

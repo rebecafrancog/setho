@@ -4,6 +4,7 @@ import re
 
 import pytest
 
+from documentos import novo_cpf
 from routes import auth_routes
 
 BASE = {"email": "nova@setho.com", "password": "Florescer2026", "name": "Maria da Silva",
@@ -11,7 +12,7 @@ BASE = {"email": "nova@setho.com", "password": "Florescer2026", "name": "Maria d
 
 
 def cadastrar(client, **mudancas):
-    return client.post("/auth/register", json={**BASE, **mudancas})
+    return client.post("/auth/register", json={**BASE, "cpf": novo_cpf(), **mudancas})
 
 
 @pytest.mark.parametrize("nome", ["Maria da Silva", "D'Ávila", "Ana-Clara", "José Ângelo", "Jr. Souza"])

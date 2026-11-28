@@ -42,7 +42,7 @@ ONGS = [
             "mission": "Garantir que toda criança do bairro tenha acesso a uma educação de qualidade e a novas oportunidades.",
             "history": "Fundado em 2015 por professoras voluntárias, hoje atende mais de 120 estudantes por semana.",
             "main_needs": "- Material escolar para 80 estudantes\n- Voluntários para o reforço de matemática\n- Computadores para o laboratório",
-            "cnpj": "12.345.678/0001-90",
+            "cnpj": "12345678000195",
             "phone": "83999990001",
             "cep": "58055000",
             "address": "Rua das Acácias, 120",
@@ -55,8 +55,8 @@ ONGS = [
             {"title": "Laboratório de Informática Comunitário", "description": "Montar uma sala com 10 computadores para aulas de programação e inclusão digital.", "objective": "Ensinar lógica de programação e uso seguro da internet para 60 jovens por semestre.", "audience": "Jovens de 12 a 17 anos", "goal": 15000, "raised": 6200, "deadline": em_dias(120)},
         ],
         "opportunities": [
-            {"title": "Monitor de reforço escolar", "description": "Ajude crianças do ensino fundamental com leitura e matemática.", "category": "Educação", "date": em_dias(7), "time": "14:00", "location": "Sede do Instituto, Mangabeira", "slots": 6, "requirements": "Maior de 16 anos. Paciência com crianças. Disponibilidade de 2 horas"},
-            {"title": "Oficina de programação para iniciantes", "description": "Apoie a turma de introdução à programação com Scratch.", "category": "Educação", "date": em_dias(14), "time": "09:00", "location": "Laboratório do Instituto", "slots": 3, "requirements": "Conhecimento básico de programação. Gostar de ensinar"},
+            {"title": "Monitor de reforço escolar", "description": "Ajude crianças do ensino fundamental com leitura e matemática.", "category": "Educação", "date": em_dias(7), "end_date": em_dias(7), "time": "14:00", "location": "Sede do Instituto, Mangabeira", "slots": 6, "requirements": "Maior de 16 anos. Paciência com crianças. Disponibilidade de 2 horas"},
+            {"title": "Oficina de programação para iniciantes", "description": "Apoie a turma de introdução à programação com Scratch.", "category": "Educação", "date": em_dias(14), "end_date": em_dias(14), "time": "09:00", "location": "Laboratório do Instituto", "slots": 3, "requirements": "Conhecimento básico de programação. Gostar de ensinar"},
         ],
     },
     {
@@ -71,7 +71,7 @@ ONGS = [
             "mission": "Reduzir o abandono animal com resgate, cuidado veterinário e adoção consciente.",
             "history": "Grupo de vizinhos que se organizou em 2018 e hoje mantém um abrigo com 40 animais.",
             "main_needs": "- Ração e medicamentos para 40 animais\n- Lares temporários\n- Voluntários para as feiras de adoção",
-            "cnpj": "23.456.789/0001-01",
+            "cnpj": "23456789000195",
             "phone": "83999990002",
             "cep": "58038000",
             "address": "Av. Oceano Atlântico, 900",
@@ -83,7 +83,7 @@ ONGS = [
             {"title": "Mutirão de castração", "description": "Castração gratuita de 100 animais de famílias de baixa renda.", "objective": "Controlar a população de animais de rua de forma ética.", "audience": "Famílias de baixa renda do Bessa", "goal": 9000, "raised": 2100, "deadline": em_dias(90)},
         ],
         "opportunities": [
-            {"title": "Feira de adoção", "description": "Ajude na organização e no atendimento das famílias na feira de adoção.", "category": "Animais", "date": em_dias(10), "time": "08:00", "location": "Praça do Bessa", "slots": 8, "requirements": "Gostar de animais. Boa comunicação"},
+            {"title": "Feira de adoção", "description": "Ajude na organização e no atendimento das famílias na feira de adoção.", "category": "Animais", "date": em_dias(10), "end_date": em_dias(10), "time": "08:00", "location": "Praça do Bessa", "slots": 8, "requirements": "Gostar de animais. Boa comunicação"},
         ],
     },
     {
@@ -98,7 +98,7 @@ ONGS = [
             "mission": "Promover um envelhecimento ativo, saudável e com companhia.",
             "history": "Nasceu em 2012 em uma paróquia do Centro e atende 70 idosos semanalmente.",
             "main_needs": "- Fraldas geriátricas e itens de higiene\n- Voluntários para as oficinas de memória\n- Transporte para consultas médicas",
-            "cnpj": "34.567.890/0001-12",
+            "cnpj": "34567890000130",
             "phone": "83999990003",
             "cep": "58400000",
             "address": "Rua Maciel Pinheiro, 45",
@@ -108,7 +108,7 @@ ONGS = [
         ],
         "projects": [],
         "opportunities": [
-            {"title": "Tarde de jogos e música", "description": "Passe uma tarde jogando dominó, cantando e conversando com os idosos.", "category": "Idosos", "date": em_dias(5), "time": "15:00", "location": "Sede da Viver Bem, Centro", "slots": 10, "requirements": "Simpatia. Disponibilidade de 3 horas"},
+            {"title": "Tarde de jogos e música", "description": "Passe uma tarde jogando dominó, cantando e conversando com os idosos.", "category": "Idosos", "date": em_dias(5), "end_date": em_dias(5), "time": "15:00", "location": "Sede da Viver Bem, Centro", "slots": 10, "requirements": "Simpatia. Disponibilidade de 3 horas"},
         ],
     },
 ]
@@ -129,7 +129,7 @@ def obter_ou_criar_usuario(name, email, city, role, **extras):
 def popular():
     _, criado = obter_ou_criar_usuario(
         "Lucas Pereira", "usuario@setho.com", "João Pessoa", "user",
-        state="PB", cep="58010000", phone="83988880001",
+        state="PB", cep="58010000", phone="83988880001", cpf="39053344705",
     )
     print(("Criada" if criado else "Já existia") + " a conta usuario@setho.com")
 

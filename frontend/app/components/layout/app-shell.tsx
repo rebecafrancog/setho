@@ -7,6 +7,8 @@ import {Toaster} from '@/components/ui/sonner';
 import {accountHome} from '../../auth';
 import type {Account, Notification} from '../../models/setho';
 import type {LucideIcon} from 'lucide-react';
+import {Spinner} from '@/components/ui/spinner';
+import {SlowHint} from '../common/slow-hint';
 
 interface AppShellProps {
   user: Account | null;
@@ -71,14 +73,17 @@ export function AppShell({user, admin, ready, route, notifications, children}: A
     </header>
 
     <main>
-      {!ready ? <p>Preparando seu SETHO…</p> : <>
+      {!ready ? <div className="app-loading">
+        <p><Spinner aria-hidden="true"/>Preparando seu SETHO…</p>
+        <SlowHint/>
+      </div> : <>
         {route && <button className="back" onClick={historyBack}><ArrowLeft size={16}/>Voltar</button>}
         {children}
         <footer>
-          <span>SETHO · juntos por um futuro melhor</span>
+          <span>SETHO · juntos por um futuro melhor · <a href="/privacidade">Política de Privacidade</a></span>
           {showSupport(route) && <p className="footer-support">
             O SETHO é mantido por estudantes. Gostou?{' '}
-            <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">Apoie o projeto</a>.
+            <a href="#/apoiar">Seja Apoiador SETHO</a>.
             {' '}O apoio vai para a manutenção da plataforma, não para as ONGs.
           </p>}
         </footer>
@@ -97,13 +102,13 @@ export function AppShell({user, admin, ready, route, notifications, children}: A
 
 // Link do "Apoie o projeto" no rodapé: campanha da equipe no Apoia.se.
 // Pode ser trocado sem mexer no código com NEXT_PUBLIC_APOIO_URL=... no .env.local.
-const SUPPORT_URL = process.env.NEXT_PUBLIC_APOIO_URL || 'https://apoia.se/setho';
+export const SUPPORT_URL = process.env.NEXT_PUBLIC_APOIO_URL || 'https://apoia.se/setho';
 
 // O aviso de apoio NÃO aparece no fluxo de doação, para ninguém confundir
 // o apoio à plataforma com a doação para a ONG.
 function showSupport(route: string) {
   const page = route.split('/')[0];
-  return !['doar', 'pix', 'sucesso'].includes(page);
+  return !['doar', 'pix', 'sucesso', 'apoiar', 'admin'].includes(page);
 }
 
 function historyBack() {

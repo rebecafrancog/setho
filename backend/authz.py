@@ -51,3 +51,13 @@ def require_user_role():
     if identity.get("role") != "user":
         return None, (jsonify({"error": "Entre com uma conta de usuário para esta ação"}), 403)
     return identity, None
+
+
+def require_admin():
+    """Só a equipe SETHO. Confere no banco (e não no token), para que tirar
+    alguém da equipe valha na hora, sem esperar o token vencer."""
+    user = current_user()
+    if not user or not user.is_admin:
+        return None, (jsonify({"error": "Acesso restrito à equipe SETHO"}), 403)
+    return user, None
+

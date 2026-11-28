@@ -1,7 +1,10 @@
-"""Doações simuladas.
+"""Doações.
 
-Não há cobrança real: o POST apenas registra o valor, soma na meta da
-necessidade/projeto e cria notificações. O Pix do front continua mock.
+O SETHO não recebe nem movimenta dinheiro: o POST registra a doação.
+- ONG com chave Pix: a pessoa paga direto para a ONG (Pix de verdade) e a
+  doação fica "pendente" até a ONG confirmar que o dinheiro chegou. Só então
+  o valor soma na meta (ver confirmar_doacao).
+- ONG sem chave Pix: Pix de demonstração; a doação já nasce "confirmada".
 """
 
 from decimal import Decimal, InvalidOperation
@@ -10,7 +13,16 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
 
 from authz import current_identity, require_user_role
-from models import Donation, Need, Organization, Project, add_notification, db
+from models import (
+    DOACAO_CONFIRMADA,
+    DOACAO_PENDENTE,
+    Donation,
+    Need,
+    Organization,
+    Project,
+    add_notification,
+    db,
+)
 
 donation_bp = Blueprint("donations", __name__, url_prefix="/api")
 
@@ -21,6 +33,16 @@ def _campaign(target_id, target_kind):
     if target_kind == "project":
         return db.session.get(Project, target_id)
     return db.session.get(Need, target_id) or db.session.get(Project, target_id)
+
+
+def confirmar_doacao(donation: Donation, org: Organization) -> None:
+    """Marca a doação como confirmada e soma o valor na meta da campanha."""
+    donation.status = DOACAO_CONFIRMADA
+    campaign = _campaign(donation.target_id, donation.target_kind)
+    if campaign and campaign.org_id == org.id:
+        campaign.raised = Decimal(campaign.raised or 0) + Decimal(donation.amount)
+        if campaign.raised >= campaign.goal:
+            add_notification(f"{campaign.title} atingiu a meta.", org_id=org.id)
 
 
 @donation_bp.route("/donations", methods=["POST"])
@@ -43,7 +65,7 @@ def create_donation():
         return jsonify({"error": "Valor de doação acima do permitido."}), 400
 
     org = db.session.get(Organization, data.get("org_id"))
-    if not org:
+    if not org or org.deactivated_at:  # ONG que excluiu a conta não recebe doações
         return jsonify({"error": "ONG não encontrada"}), 404
 
     target_id = data.get("target_id")
@@ -66,19 +88,26 @@ def create_donation():
         target_id=campaign.id if campaign else None,
         target_kind="project" if isinstance(campaign, Project) else ("need" if campaign else None),
         target_title=target_title,
+        status=DOACAO_PENDENTE if org.pix_key else DOACAO_CONFIRMADA,
     )
     db.session.add(donation)
 
-    if campaign:
-        campaign.raised = Decimal(campaign.raised or 0) + amount
-
-    add_notification(
-        f"Sua doação de R$ {donation.amount:.2f} para {org.name} foi confirmada.",
-        user_id=identity["id"],
-    )
-    add_notification(f"Nova doação de R$ {donation.amount:.2f}", org_id=org.id)
-    if campaign and campaign.raised >= campaign.goal:
-        add_notification(f"{campaign.title} atingiu a meta.", org_id=org.id)
+    if donation.status == DOACAO_PENDENTE:
+        add_notification(
+            f"Sua doação por Pix de R$ {amount:.2f} para {org.name} foi registrada "
+            "e aguarda a confirmação da ONG.",
+            user_id=identity["id"],
+        )
+        add_notification(
+            f"Nova doação por Pix de R$ {amount:.2f} aguardando sua confirmação.", org_id=org.id
+        )
+    else:
+        confirmar_doacao(donation, org)
+        add_notification(
+            f"Sua doação de R$ {amount:.2f} para {org.name} foi confirmada.",
+            user_id=identity["id"],
+        )
+        add_notification(f"Nova doação de R$ {amount:.2f}", org_id=org.id)
 
     db.session.commit()
     return jsonify({"message": "Doação registrada", "donation": donation.to_dict()}), 201
