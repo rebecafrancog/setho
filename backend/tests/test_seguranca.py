@@ -70,7 +70,7 @@ def test_ong_nao_cria_meta_negativa(client, ong_a):
 def test_ong_nao_cria_vaga_no_passado(client, ong_a):
     r = client.post("/api/ong/opportunities", headers=ong_a, json={
         "title": "t", "description": "d", "category": "Outras", "date": "2001-01-01",
-        "time": "10:00", "location": "x", "slots": 2})
+        "endDate": "2001-01-02", "time": "10:00", "location": "x", "slots": 2})
     assert r.status_code == 400
 
 

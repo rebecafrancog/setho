@@ -8,7 +8,18 @@ from flask_jwt_extended import jwt_required
 
 from authz import current_identity, require_ong
 from models import Organization, Opportunity, User, add_notification, db
-from validacao import cep, data_futura, uf, vagas, whatsapp
+from validacao import (
+    cep,
+    chave_pix,
+    cnpj,
+    data_de_termino,
+    data_futura,
+    so_numeros,
+    status_vaga,
+    uf,
+    vagas,
+    whatsapp,
+)
 
 ong_bp = Blueprint("ong", __name__, url_prefix="/api/ong")
 
@@ -29,6 +40,10 @@ def setup_ong_profile():
     if not all(data.get(field) for field in required):
         return jsonify({"error": "Preencha nome, CEP, estado, cidade, WhatsApp, categoria e descrição"}), 400
 
+    numero_cnpj = cnpj(data.get("cnpj"))
+    if Organization.query.filter_by(cnpj=numero_cnpj).first():
+        return jsonify({"error": "Este CNPJ já está cadastrado no SETHO."}), 409
+
     org = Organization(
         user_id=identity["id"],
         name=data.get("name"),
@@ -41,11 +56,12 @@ def setup_ong_profile():
         main_needs=data.get("mainNeeds"),
         image_url=data.get("image") or "/setho.jpeg",
         cover=data.get("cover"),
-        cnpj=data.get("cnpj"),
+        cnpj=numero_cnpj,
         phone=whatsapp(data["phone"]),
         address=data.get("address"),
         state=uf(data["state"]),
         cep=cep(data["cep"]),
+        pix_key=chave_pix(data.get("pixKey")),
     )
     db.session.add(org)
     db.session.commit()
@@ -73,9 +89,17 @@ def update_ong_profile():
         return jsonify({"error": "Cadastre os dados da sua ONG"}), 404
 
     data = request.get_json() or {}
-    for field in ["name", "city", "district", "category", "description", "mission", "history", "cover", "cnpj", "address"]:
+    for field in ["name", "city", "district", "category", "description", "mission", "history", "cover", "address"]:
         if field in data:
             setattr(org, field, data[field])
+    # O formulário de edição manda o CNPJ que já estava gravado. Só confere
+    # quando ele muda: ONGs antigas, com CNPJ fora da regra, continuam
+    # conseguindo editar os outros dados.
+    if "cnpj" in data and so_numeros(data["cnpj"]) != so_numeros(org.cnpj):
+        novo = cnpj(data["cnpj"])
+        if Organization.query.filter(Organization.cnpj == novo, Organization.id != org.id).first():
+            return jsonify({"error": "Este CNPJ já está cadastrado no SETHO."}), 409
+        org.cnpj = novo
     if "mainNeeds" in data:
         org.main_needs = data["mainNeeds"]
     if "state" in data:
@@ -86,6 +110,8 @@ def update_ong_profile():
         org.phone = whatsapp(data["phone"])
     if "image" in data:
         org.image_url = data["image"]
+    if "pixKey" in data:
+        org.pix_key = chave_pix(data["pixKey"])
     db.session.commit()
     return jsonify({"message": "Informações atualizadas", "org": org.to_dict()}), 200
 
@@ -111,7 +137,7 @@ def create_opportunity():
         return jsonify({"error": "Cadastre os dados da sua ONG antes de publicar vagas"}), 400
 
     data = request.get_json() or {}
-    required = ["title", "description", "category", "date", "time", "location", "slots"]
+    required = ["title", "description", "category", "date", "endDate", "time", "location", "slots"]
     if not all(k in data and data[k] not in (None, "") for k in required):
         return jsonify({"error": "Todos os campos obrigatórios devem ser preenchidos"}), 400
 
@@ -121,14 +147,21 @@ def create_opportunity():
         description=data["description"],
         category=data["category"],
         date=data_futura(data["date"], "A data da vaga"),
+        end_date=data_de_termino(data["endDate"], str(data["date"]).strip()),
         time=data["time"],
         location=data["location"],
         slots=vagas(data["slots"]),
         requirements=data.get("requirements", ""),
     )
     db.session.add(opportunity)
-    for user in User.query.filter_by(role="user").all():
-        add_notification(f"Nova oportunidade: {opportunity.title}", user_id=user.id)
+    # Avisa quem mora no mesmo estado da ONG: com ONGs do Brasil inteiro,
+    # avisar todo mundo de toda vaga viraria barulho. Contas antigas sem
+    # estado cadastrado continuam recebendo (não dá para saber onde moram).
+    interessados = User.query.filter_by(role="user")
+    if org.state:
+        interessados = interessados.filter((User.state == org.state) | (User.state.is_(None)))
+    for user in interessados.all():
+        add_notification(f"Nova oportunidade em {org.city}: {opportunity.title}", user_id=user.id)
     db.session.commit()
     return jsonify({"message": "Vaga publicada com sucesso", "opportunity": opportunity.to_dict()}), 201
 
@@ -144,11 +177,21 @@ def update_opportunity(opp_id):
         return jsonify({"error": "Oportunidade não encontrada nesta ONG"}), 404
 
     data = request.get_json() or {}
-    for field in ["title", "description", "category", "time", "location", "requirements", "status"]:
+    for field in ["title", "description", "category", "time", "location", "requirements"]:
         if field in data:
             setattr(opportunity, field, data[field])
+    # "Encerrar vaga" / "Reabrir vaga" (US02, RN02). Vaga encerrada sai do
+    # mural e não aceita inscrições (ver routes/volunteer.py).
+    if "status" in data:
+        opportunity.status = status_vaga(data["status"])
     if "date" in data:
         opportunity.date = data_futura(data["date"], "A data da vaga", atual=opportunity.date)
+    if "endDate" in data or "date" in data:
+        opportunity.end_date = data_de_termino(
+            data.get("endDate") or opportunity.end_date or opportunity.date,
+            opportunity.date,
+            atual=opportunity.end_date,
+        )
     if "slots" in data:
         opportunity.slots = vagas(data["slots"])
     db.session.commit()

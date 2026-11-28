@@ -14,11 +14,15 @@ from datetime import datetime, timedelta
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
 from sqlalchemy import or_
+from sqlalchemy.exc import IntegrityError
 
 import limite_login
 from email_service import enviar_email
-from validacao import cep, uf, whatsapp
+from sms_service import celular, enviar_codigo_sms, sms_configurado
+from whatsapp_service import enviar_codigo_whatsapp, whatsapp_disponivel
+from validacao import cep, cnpj, cpf, uf, whatsapp
 from authz import current_user, make_token
+from exclusao import excluir_conta
 from models import Favorite, Notification, Organization, PasswordResetToken, User, db
 
 auth_bp = Blueprint("auth", __name__)
@@ -53,6 +57,21 @@ def register():
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "E-mail já cadastrado"}), 409
 
+    # Documento de cada tipo de conta: CPF para voluntário, CNPJ para ONG.
+    # Os dois precisam ter os dígitos certos e não podem estar em uso.
+    numero_cpf = None
+    if data["role"] == "user":
+        numero_cpf = cpf(data.get("cpf"))
+        if User.query.filter_by(cpf=numero_cpf).first():
+            return jsonify({"error": "Este CPF já tem uma conta no SETHO."}), 409
+    else:
+        # O CNPJ é gravado no perfil da ONG (POST /api/ong/profile), logo
+        # depois. Conferir AGORA evita criar uma conta de ONG que não
+        # conseguiria terminar o cadastro.
+        numero_cnpj = cnpj(data.get("cnpj"))
+        if Organization.query.filter_by(cnpj=numero_cnpj).first():
+            return jsonify({"error": "Este CNPJ já está cadastrado no SETHO."}), 409
+
     user = User(
         name=data["name"].strip(),
         email=email,
@@ -62,10 +81,16 @@ def register():
         state=uf(data["state"]),
         cep=cep(data["cep"]),
         phone=whatsapp(data["phone"]),
+        cpf=numero_cpf,
     )
     user.set_password(data["password"])
     db.session.add(user)
-    db.session.commit()
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # Dois cadastros iguais ao mesmo tempo: o banco recusa o segundo.
+        db.session.rollback()
+        return jsonify({"error": "E-mail ou CPF já cadastrado."}), 409
 
     return jsonify({
         "message": "Conta criada com sucesso",
@@ -102,6 +127,23 @@ def get_current_user():
     if not user:
         return jsonify({"error": "Usuário não encontrado"}), 404
     return jsonify(user.to_dict()), 200
+
+
+@auth_bp.route("/auth/me", methods=["DELETE"])
+@jwt_required()
+def delete_account():
+    """Exclui a própria conta (direito de eliminação da LGPD).
+
+    Pede a senha de novo: assim ninguém exclui a conta de outra pessoa que
+    deixou o computador aberto. Detalhes do que é apagado em exclusao.py.
+    """
+    user = current_user()
+    senha = str((request.get_json(silent=True) or {}).get("password") or "")
+    if not user or not user.check_password(senha):
+        return jsonify({"error": "Senha incorreta. Confira e tente de novo."}), 403
+    excluir_conta(user)
+    db.session.commit()
+    return jsonify({"message": "Sua conta foi excluída."}), 200
 
 
 @auth_bp.route("/auth/me", methods=["PUT"])
@@ -165,6 +207,14 @@ MENSAGEM_ENVIADO = (
     "Se houver uma conta com este e-mail, enviamos um código de 6 dígitos. "
     "Confira também a caixa de spam."
 )
+MENSAGEM_ENVIADO_SMS = (
+    "Se houver uma conta com este e-mail, enviamos um código de 6 dígitos por SMS para o "
+    "celular cadastrado nela. Se a conta não tiver celular, o código vai para o e-mail."
+)
+MENSAGEM_ENVIADO_WHATSAPP = (
+    "Se houver uma conta com este e-mail, enviamos um código de 6 dígitos para o "
+    "WhatsApp cadastrado nela. Se a conta não tiver WhatsApp, o código vai para o e-mail."
+)
 
 
 def _hash_codigo(user_id: int, codigo: str) -> str:
@@ -183,22 +233,44 @@ def _codigo_ativo(user_id: int):
             .first())
 
 
+@auth_bp.route("/auth/canais-recuperacao", methods=["GET"])
+def canais_recuperacao():
+    """Formas de receber o código que este servidor consegue usar agora.
+
+    A tela mostra só essas opções: ninguém escolhe SMS ou WhatsApp se eles
+    não estiverem configurados. (Não diz nada sobre nenhuma conta.)
+    """
+    return jsonify({"email": True, "sms": sms_configurado(), "whatsapp": whatsapp_disponivel()}), 200
+
+
 @auth_bp.route("/auth/forgot", methods=["POST"])
 def forgot_password():
-    email = str((request.get_json() or {}).get("email", "")).strip().lower()
+    data = request.get_json(silent=True) or {}
+    email = str(data.get("email", "")).strip().lower()
     if not email_valido(email):
         return jsonify({"error": "Informe um e-mail válido, como nome@exemplo.com"}), 400
+    # Por onde a pessoa quer receber o código: e-mail (padrão) ou o WhatsApp
+    # cadastrado na conta.
+    canal = str(data.get("canal") or "email").strip().lower()
+    if canal not in ("email", "sms", "whatsapp"):
+        return jsonify({"error": "Escolha receber o código por e-mail, SMS ou WhatsApp."}), 400
+    mensagem = {
+        "email": MENSAGEM_ENVIADO,
+        "sms": MENSAGEM_ENVIADO_SMS,
+        "whatsapp": MENSAGEM_ENVIADO_WHATSAPP,
+    }[canal]
 
     user = User.query.filter_by(email=email).first()
     # A resposta é SEMPRE a mesma, exista a conta ou não: assim ninguém usa
-    # esta tela para descobrir quais e-mails têm conta no SETHO.
+    # esta tela para descobrir quais e-mails têm conta no SETHO. Pelo mesmo
+    # motivo a tela não mostra o número (nem mascarado) do WhatsApp da conta.
     if not user:
-        return jsonify({"message": MENSAGEM_ENVIADO}), 200
+        return jsonify({"message": mensagem}), 200
 
     agora = datetime.utcnow()
     anterior = _codigo_ativo(user.id)
     if anterior and agora - anterior.created_at < CODIGO_INTERVALO:
-        return jsonify({"message": MENSAGEM_ENVIADO}), 200
+        return jsonify({"message": mensagem}), 200
 
     # Um código novo anula os anteriores.
     PasswordResetToken.query.filter_by(user_id=user.id, used_at=None).update({"used_at": agora})
@@ -226,8 +298,13 @@ def forgot_password():
         f"<p>Ele vale por {minutos} minutos e só pode ser usado uma vez.</p>"
         "<p>Se não foi você que pediu, ignore este e-mail: sua senha continua a mesma.</p>"
     )
-    enviar_email(user.email, "Seu código de recuperação de senha - SETHO", texto, html)
-    return jsonify({"message": MENSAGEM_ENVIADO}), 200
+    if canal == "sms" and celular(user.phone):
+        enviar_codigo_sms(user.phone, codigo, user.name, minutos)
+    elif canal == "whatsapp" and user.phone:
+        enviar_codigo_whatsapp(user.phone, codigo, user.name, minutos)
+    else:
+        enviar_email(user.email, "Seu código de recuperação de senha - SETHO", texto, html)
+    return jsonify({"message": mensagem}), 200
 
 
 @auth_bp.route("/auth/reset", methods=["POST"])
@@ -302,7 +379,7 @@ def list_favorites():
 def add_favorite(org_id):
     user = current_user()
     org = db.session.get(Organization, org_id)
-    if not org:
+    if not org or org.deactivated_at:
         return jsonify({"error": "ONG não encontrada"}), 404
     existing = Favorite.query.filter_by(user_id=user.id, org_id=org_id).first()
     if existing:
@@ -321,3 +398,17 @@ def remove_favorite(org_id):
         db.session.delete(favorite)
         db.session.commit()
     return jsonify({"message": "ONG removida dos favoritos"}), 200
+
+
+@auth_bp.route("/auth/cnpj-disponivel", methods=["POST"])
+def cnpj_disponivel():
+    """Etapa 1 do cadastro da ONG: o CNPJ é válido e ainda não foi usado?
+
+    Sem login (a conta ainda não existe). O CNPJ é um dado público de empresa,
+    então responder se ele já está no SETHO não expõe ninguém.
+    """
+    numero = cnpj((request.get_json(silent=True) or {}).get("cnpj"))
+    if Organization.query.filter_by(cnpj=numero).first():
+        return jsonify({"error": "Este CNPJ já está cadastrado no SETHO."}), 409
+    return jsonify({"cnpj": numero, "disponivel": True}), 200
+

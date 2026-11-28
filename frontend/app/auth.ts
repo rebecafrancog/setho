@@ -1,12 +1,23 @@
-import type {AccountRole} from './models/setho';
+import type { AccountRole } from "./models/setho";
 
-export const accountHome = (role: AccountRole) => (role === 'ong' ? 'painel' : 'inicio');
+export const accountHome = (role: AccountRole) =>
+  role === "ong" ? "painel" : "inicio";
 
 export function allowedAccountRoute(route: string, role: AccountRole) {
-  const page = route.split('/')[0];
-  const management = ['painel', 'minha-ong', 'editar-ong', 'gerenciar', 'novo', 'editar', 'inscritos', 'recebidas', 'assistente'];
-  const personal = ['inicio', 'doacoes', 'meus-voluntariados', 'apoiadas'];
-  if (role === 'user' && management.includes(page)) return 'inicio';
-  if (role === 'ong' && personal.includes(page)) return 'painel';
+  const page = route.split("/")[0];
+  const management = [
+    "painel",
+    "minha-ong",
+    "editar-ong",
+    "gerenciar",
+    "novo",
+    "editar",
+    "inscritos",
+    "recebidas",
+    "assistente",
+  ];
+  const personal = ["inicio", "doacoes", "meus-voluntariados", "apoiadas"];
+  if (role === "user" && management.includes(page)) return "inicio";
+  if (role === "ong" && personal.includes(page)) return "painel";
   return route;
 }

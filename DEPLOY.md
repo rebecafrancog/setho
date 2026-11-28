@@ -26,7 +26,7 @@ Os dois serviços publicam **sozinhos a cada `git push`** no branch `main`.
 ## 1. API no Render
 
 1. Crie uma conta em https://render.com entrando **com o GitHub**.
-2. No painel, clique em **New** → **Blueprint** e escolha o repositório `setho_project`.
+2. No painel, clique em **New** → **Blueprint** e escolha o repositório `setho_projeto`.
 3. O Render lê o arquivo [`render.yaml`](render.yaml) e mostra o serviço **setho-api**. Ele pede os valores marcados como segredo:
 
    | Variável | Valor |
@@ -44,7 +44,7 @@ Os dois serviços publicam **sozinhos a cada `git push`** no branch `main`.
 ## 2. Site no Vercel
 
 1. Crie uma conta em https://vercel.com entrando **com o GitHub**.
-2. Clique em **Add New** → **Project** e importe o repositório `setho_project`.
+2. Clique em **Add New** → **Project** e importe o repositório `setho`.
 3. Antes de publicar, ajuste:
    - **Root Directory**: clique em **Edit** e escolha **`frontend`**. Essa configuração é a mais importante: o site está nessa pasta.
    - **Environment Variables**: acrescente

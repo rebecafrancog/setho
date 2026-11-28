@@ -1,6 +1,13 @@
 "use client";
 /**
- * Ajuda da IA embaixo de um campo de texto do cadastro da ONG.
+ * Ajuda da IA embaixo de um campo de texto da ONG (História, Descrição,
+ * Missão, Principais necessidades).
+ *
+ * Serve a duas telas:
+ * - "Cadastrar minha ONG": a conta ainda não existe, então a tela manda o
+ *   `contexto` (nome, causa, cidade) que a pessoa já preencheu;
+ * - "Editar minha ONG": sem `contexto`; a ONG está logada e a API usa os
+ *   dados dela que estão no banco.
  *
  * "Melhorar com IA" reescreve no formato do campo (ex.: missão = uma frase);
  * "Corrigir erros" só arruma ortografia e gramática. A sugestão aparece
@@ -9,10 +16,11 @@
 import {useState} from 'react';
 import {Check, Sparkles, SpellCheck, X} from 'lucide-react';
 import {repository, type AiResult} from '../../services/repository';
+import {errorMessage} from '../../utils/errors';
 
 type Contexto = {nome?: string; causa?: string; cidade?: string; estado?: string};
 
-export function FieldAssistant({campo, texto, contexto, onUse}: {campo: string; texto: string; contexto: Contexto; onUse: (novo: string) => void}) {
+export function FieldAssistant({campo, texto, contexto, onUse}: {campo: string; texto: string; contexto?: Contexto; onUse: (novo: string) => void}) {
   const [busy, setBusy] = useState<'' | 'melhorar' | 'revisar'>('');
   const [error, setError] = useState('');
   const [result, setResult] = useState<AiResult | null>(null);
@@ -23,9 +31,11 @@ export function FieldAssistant({campo, texto, contexto, onUse}: {campo: string; 
     setResult(null);
     setBusy(tarefa);
     try {
-      setResult(await repository.aiSignupHelp({tarefa, campo, texto, contexto}));
-    } catch (e: any) {
-      setError(e.message);
+      setResult(await (contexto
+        ? repository.aiSignupHelp({tarefa, campo, texto, contexto})
+        : repository.aiProfileHelp({tarefa, campo, texto})));
+    } catch (e) {
+      setError(errorMessage(e, 'Não foi possível consultar a IA agora. Tente novamente.'));
     } finally {
       setBusy('');
     }

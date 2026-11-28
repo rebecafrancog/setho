@@ -1,6 +1,7 @@
 """Selo "Apoiador SETHO": contas (usuários e ONGs) que apoiaram a plataforma."""
 
 from app import apoiador
+from documentos import novo_cpf
 from tests.conftest import auth
 
 
@@ -38,7 +39,7 @@ def test_ninguem_se_da_o_selo_pela_api(client, ong_b):
     r = client.post("/auth/register", json={
         "name": "Nova", "email": "nova@setho.com", "password": "123456",
         "city": "Recife", "state": "PE", "cep": "50030000", "phone": "81988880000",
-        "role": "user", "supporter": True})
+        "role": "user", "supporter": True, "cpf": novo_cpf()})
     assert r.get_json()["user"]["supporter"] is False
 
 

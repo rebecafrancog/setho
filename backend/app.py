@@ -21,6 +21,7 @@ from routes.ong import ong_bp
 from routes import ong_routes  
 from routes.projeto_routes import project_bp
 from routes.volunteer import volunteer_bp
+from routes.apoio_routes import apoio_bp
 
 app = Flask(__name__)
 if confiar_no_proxy():
@@ -60,6 +61,7 @@ app.register_blueprint(volunteer_bp)
 app.register_blueprint(donation_bp)
 app.register_blueprint(project_bp)
 app.register_blueprint(ia_bp)
+app.register_blueprint(apoio_bp)
 
 
 @app.errorhandler(413)
@@ -108,6 +110,26 @@ def apoiador(email, remover):
     quem = f"a ONG {org.name}" if org else f"{user.name} ({'ONG' if user.role == 'ong' else 'usuário'})"
     estado = "removido de" if remover else "dado a"
     click.echo(f'Selo "Apoiador SETHO" {estado} {quem}, conta {user.email}.')
+
+
+@app.cli.command("admin")
+@click.argument("email")
+@click.option("--remover", is_flag=True, help="Tira a conta da equipe SETHO.")
+def admin(email, remover):
+    """Coloca (ou tira, com --remover) uma conta na equipe SETHO.
+
+    Quem é da equipe vê a "Área da equipe SETHO" no Perfil, onde aprova os
+    pedidos de selo e dá ou tira o selo de qualquer conta. Use uma vez, para
+    o primeiro administrador:
+        flask --app app admin seu.email@exemplo.com
+    """
+    user = User.query.filter(db.func.lower(User.email) == email.strip().lower()).first()
+    if not user:
+        raise click.ClickException(f"Nenhuma conta com o e-mail {email}.")
+    user.is_admin = not remover
+    db.session.commit()
+    estado = "saiu da" if remover else "agora faz parte da"
+    click.echo(f"A conta {user.email} ({user.name}) {estado} equipe SETHO.")
 
 
 if __name__ == "__main__":

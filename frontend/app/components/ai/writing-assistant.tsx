@@ -10,19 +10,20 @@ import {useEffect, useState} from 'react';
 import {Copy, Sparkles, Lightbulb, Check} from 'lucide-react';
 import {toast} from 'sonner';
 import {Choice} from '../../forms';
+import {errorMessage} from '../../utils/errors';
 import {repository, type AiChannel, type AiResult, type AiTask, type AiTone} from '../../services/repository';
 
-const tasks = [
+const tasks: {value: AiTask; label: string}[] = [
   {value: 'divulgar', label: 'Criar divulgação'},
   {value: 'revisar', label: 'Revisar erros'},
   {value: 'melhorar', label: 'Melhorar texto'},
 ];
-const channels = [
+const channels: {value: AiChannel; label: string}[] = [
   {value: 'instagram', label: 'Instagram'},
   {value: 'whatsapp', label: 'WhatsApp'},
   {value: 'site', label: 'Site / perfil'},
 ];
-const tones = [
+const tones: {value: AiTone; label: string}[] = [
   {value: 'acolhedor', label: 'Acolhedor'},
   {value: 'animado', label: 'Animado'},
   {value: 'formal', label: 'Formal'},
@@ -52,8 +53,8 @@ export function WritingAssistant({initialText = '', initialTask = 'divulgar'}: {
     setBusy(true);
     try {
       setResult(await repository.aiWrite({tarefa: task, texto: text, canal: channel, tom: tone}));
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      setError(errorMessage(e, 'Não foi possível gerar o texto agora. Tente novamente.'));
     } finally {
       setBusy(false);
     }
@@ -72,7 +73,7 @@ export function WritingAssistant({initialText = '', initialTask = 'divulgar'}: {
   return <div className="ai-assistant">
     {configured === false && <p role="alert" className="error">O servidor ainda não tem uma chave de IA configurada (GEMINI_API_KEY).</p>}
     <div className="filter-grid">
-      <Choice label="O que você quer fazer?" value={task} onChange={(v: AiTask) => { setTask(v); setResult(null); }} options={tasks}/>
+      <Choice label="O que você quer fazer?" value={task} onChange={(v) => { setTask(v); setResult(null); }} options={tasks}/>
       {task !== 'revisar' && <Choice label="Onde vai publicar?" value={channel} onChange={setChannel} options={channels}/>}
       <Choice label="Tom" value={tone} onChange={setTone} options={tones}/>
     </div>

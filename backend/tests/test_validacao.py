@@ -3,7 +3,7 @@
 from models import Opportunity, db
 
 VAGA = {"title": "t", "description": "d", "category": "Outras", "date": "2099-01-01",
-        "time": "10:00", "location": "x", "slots": 2}
+        "endDate": "2099-01-02", "time": "10:00", "location": "x", "slots": 2}
 NECESSIDADE = {"title": "t", "description": "d", "goal": 100, "category": "Outras"}
 
 
