@@ -1,18 +1,7 @@
-"""selo Apoiador pela equipe: administradores e pedidos de selo
-
-- users.is_admin: contas da equipe SETHO (aprovam pedidos e dão/tiram o selo).
-- supporter_requests: pedidos de selo ("já apoiei no Apoia.se com este e-mail").
-
-Revision ID: f2b8d4c6a1e3
-Revises: e1a7c3d9b5f2
-Create Date: 2026-11-22 14:00:00
-
-"""
+"""selo Apoiador pela equipe: administradores e pedidos de selo"""
 from alembic import op
 import sqlalchemy as sa
 
-
-# revision identifiers, used by Alembic.
 revision = 'f2b8d4c6a1e3'
 down_revision = 'e1a7c3d9b5f2'
 branch_labels = None

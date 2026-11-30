@@ -1,10 +1,4 @@
-/**
- * Cliente HTTP do SETHO.
- *
- * Toda chamada passa por aqui para: (1) apontar para o Flask,
- * (2) enviar o JWT e (3) transformar erro da API em Error().
- * A tela não precisa saber a URL nem o header Authorization.
- */
+/** Cliente HTTP do SETHO. */
 
 const TOKEN_KEY = 'setho-token';
 const TOKEN_SESSION_KEY = 'setho-token-session';

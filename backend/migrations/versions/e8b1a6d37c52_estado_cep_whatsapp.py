@@ -1,19 +1,7 @@
-"""estado, CEP e WhatsApp nas contas; CEP nas ONGs
-
-users: state (sigla), cep e phone (WhatsApp com DDD), só números.
-organizations: cep (estado e telefone já existiam).
-Todas as colunas aceitam vazio: as contas antigas não têm esses dados.
-
-Revision ID: e8b1a6d37c52
-Revises: c5d2f8a41e93
-Create Date: 2026-11-15 16:00:00
-
-"""
+"""estado, CEP e WhatsApp nas contas; CEP nas ONGs"""
 from alembic import op
 import sqlalchemy as sa
 
-
-# revision identifiers, used by Alembic.
 revision = 'e8b1a6d37c52'
 down_revision = 'c5d2f8a41e93'
 branch_labels = None

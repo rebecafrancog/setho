@@ -5,11 +5,7 @@ from models import Organization, User, db
 
 
 def make_token(user: User) -> str:
-    """O JWT guarda o id como texto. Papel, nome e versão vão em claims extras.
-
-    "tv" (token version): quando a senha muda, user.token_version sobe e todo
-    token com a versão antiga passa a ser recusado (ver token_revogado()).
-    """
+    """O JWT guarda o id como texto."""
     return create_access_token(
         identity=str(user.id),
         additional_claims={"role": user.role, "name": user.name, "tv": user.token_version or 0},
@@ -17,11 +13,7 @@ def make_token(user: User) -> str:
 
 
 def token_revogado(_jwt_header, jwt_payload) -> bool:
-    """Chamado pelo Flask-JWT-Extended em TODO pedido com token.
-
-    True = token recusado: a conta não existe mais, ou a senha mudou depois
-    que o token foi emitido (versão diferente).
-    """
+    """Chamado pelo Flask-JWT-Extended em TODO pedido com token."""
     user = db.session.get(User, int(jwt_payload["sub"]))
     return user is None or jwt_payload.get("tv", 0) != (user.token_version or 0)
 
@@ -54,10 +46,8 @@ def require_user_role():
 
 
 def require_admin():
-    """Só a equipe SETHO. Confere no banco (e não no token), para que tirar
-    alguém da equipe valha na hora, sem esperar o token vencer."""
+    """Só a equipe SETHO."""
     user = current_user()
     if not user or not user.is_admin:
         return None, (jsonify({"error": "Acesso restrito à equipe SETHO"}), 403)
     return user, None
-

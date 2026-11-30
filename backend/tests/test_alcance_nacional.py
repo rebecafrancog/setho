@@ -31,7 +31,6 @@ def _publicar_vaga(client, ong):
 
 
 def test_vaga_nova_avisa_so_quem_e_do_mesmo_estado(client, ong_a):
-    # A ONG A (Instituto Raízes do Amanhã) é da Paraíba.
     paraibana = _conta(client, "pb@setho.com", "PB", "João Pessoa", "58055-000")
     pernambucana = _conta(client, "pe@setho.com", "PE", "Recife", "50030-000")
     _publicar_vaga(client, ong_a)
@@ -50,7 +49,7 @@ def test_conta_antiga_sem_estado_continua_recebendo(client, app, ong_a):
     antiga = _conta(client, "antiga@setho.com", "SP", "São Paulo", "01001-000")
     with app.app_context():
         conta = User.query.filter_by(email="antiga@setho.com").first()
-        conta.state = None  # como as contas criadas antes do campo estado
+        conta.state = None
         db.session.commit()
     _publicar_vaga(client, ong_a)
     assert any("Mutirão de leitura" in t for t in _avisos(client, antiga))

@@ -1,19 +1,7 @@
-"""login com conta Google
-
-Acrescenta users.google_sub (identificador fixo da conta Google, único) e
-deixa users.password_hash opcional: quem entra só pelo Google não tem senha
-no SETHO (pode criar uma depois em "Alterar senha" ou "Esqueci minha senha").
-
-Revision ID: b7e2c4a9d1f6
-Revises: a3c5e7f9b1d2
-Create Date: 2026-11-29 15:00:00
-
-"""
+"""login com conta Google"""
 from alembic import op
 import sqlalchemy as sa
 
-
-# revision identifiers, used by Alembic.
 revision = 'b7e2c4a9d1f6'
 down_revision = 'a3c5e7f9b1d2'
 branch_labels = None
@@ -28,7 +16,6 @@ def upgrade():
 
 
 def downgrade():
-    # Contas sem senha recebem um valor que não confere com nenhuma senha.
     op.execute("UPDATE users SET password_hash = 'sem-senha' WHERE password_hash IS NULL")
     with op.batch_alter_table('users', schema=None) as batch_op:
         batch_op.alter_column('password_hash', existing_type=sa.String(length=255), nullable=False)

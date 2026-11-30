@@ -3,10 +3,7 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 
-/**
- * Desenha o QR Code de um Pix "copia e cola" (ver utils/pix.ts).
- * A imagem é gerada no próprio navegador: o código não sai do aparelho.
- */
+/** Desenha o QR Code de um Pix "copia e cola" (ver utils/pix.ts). */
 export function PixQrCode({ codigo, alt }: { codigo: string; alt: string }) {
   const [imagem, setImagem] = useState("");
 
@@ -24,7 +21,6 @@ export function PixQrCode({ codigo, alt }: { codigo: string; alt: string }) {
     };
   }, [codigo]);
 
-  // Enquanto gera (ou se falhar), a pessoa ainda pode usar o "copia e cola".
   return imagem ? (
     <img className="pix-qr" src={imagem} alt={alt} />
   ) : (

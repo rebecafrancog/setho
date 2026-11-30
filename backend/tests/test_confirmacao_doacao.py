@@ -1,9 +1,4 @@
-"""Confirmação de doações por Pix pela ONG.
-
-Com chave Pix cadastrada, o dinheiro vai direto para a ONG e o SETHO não
-sabe se o Pix foi pago. Por isso a doação fica "pendente" e só soma na meta
-quando a ONG confirma no painel.
-"""
+"""Confirmação de doações por Pix pela ONG."""
 
 import pytest
 
@@ -56,7 +51,6 @@ def test_ong_confirma_e_o_valor_soma_na_meta(client, usuario, ong_a_com_pix, ids
     assert r.get_json()["status"] == "confirmada"
     assert _arrecadado(client, ids["need_a"]["id"]) == antes + 40
     assert any("confirmou o recebimento" in t for t in _textos(client, usuario))
-    # Uma doação só é revisada uma vez: confirmar de novo não soma em dobro.
     again = client.put(f"/api/ong/donations/{doacao['id']}", headers=ong_a_com_pix,
                        json={"status": "confirmada"})
     assert again.status_code == 409
@@ -77,7 +71,6 @@ def test_ong_ve_o_nome_de_quem_doou(client, usuario, ong_a_com_pix, ids):
     _doar(client, usuario, ids)
     recebidas = client.get("/api/ong/donations", headers=ong_a_com_pix).get_json()
     assert recebidas[0]["donorName"]
-    # Quem doou não recebe o campo donorName na própria lista.
     assert "donorName" not in client.get("/api/donations/me", headers=usuario).get_json()[0]
 
 

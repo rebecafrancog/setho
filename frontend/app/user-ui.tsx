@@ -19,8 +19,6 @@ import type {
   Registration,
 } from "./models/setho";
 export const donationCode = "SETHO-DEMONSTRACAO-SEM-VALOR-DE-PAGAMENTO";
-/** "João Pessoa/PB": com ONGs do Brasil inteiro, o estado evita confusão
- * entre cidades de mesmo nome (há "São José" em vários estados). */
 export const cityOf = (org: Pick<Organization, "city" | "state">) =>
   org.city + (org.state ? "/" + org.state : "");
 /** "15/12/2026" ou, com término diferente, "15/12/2026 a 20/12/2026". */
@@ -36,7 +34,6 @@ const placeOf = (org: Organization) =>
 export function CauseBadge({ children }: { children: ReactNode }) {
   return <span className="cause-badge">{children}</span>;
 }
-// Selo verde de quem apoiou a manutenção do SETHO: usuários e ONGs (campo supporter da API).
 export function SupporterBadge({ on }: { on?: boolean }) {
   return on ? (
     <span

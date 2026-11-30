@@ -35,7 +35,6 @@ def test_vaga_valida_continua_sendo_criada(client, ong_a):
 
 
 def test_editar_vaga_antiga_mantendo_a_data_e_permitido(app, client, ong_a, ids):
-    # Uma vaga cuja data já passou ainda pode ter outros campos editados.
     vaga = db.session.get(Opportunity, ids["opp_a"]["id"])
     vaga.date = "2001-01-01"
     db.session.commit()
@@ -43,6 +42,5 @@ def test_editar_vaga_antiga_mantendo_a_data_e_permitido(app, client, ong_a, ids)
     r = client.put(f"/api/ong/opportunities/{vaga.id}", headers=ong_a,
                    json={"date": "2001-01-01", "title": "Novo título"})
     assert r.status_code == 200
-    # ...mas não pode ser movida para outra data no passado.
     r = client.put(f"/api/ong/opportunities/{vaga.id}", headers=ong_a, json={"date": "2001-02-01"})
     assert r.status_code == 400

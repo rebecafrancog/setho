@@ -2,14 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-/**
- * Aviso que só aparece se uma espera passar de alguns segundos.
- *
- * No plano gratuito do Render, a API "dorme" depois de uns 15 minutos sem
- * uso, e o primeiro acesso leva perto de 1 minuto. Sem este aviso, a pessoa
- * acha que o site travou. Mostre o componente só enquanto a espera durar:
- * ao sair da tela, o contador recomeça.
- */
+/** Aviso que só aparece se uma espera passar de alguns segundos. */
 export function SlowHint({ delay = 6000 }: { delay?: number }) {
   const [show, setShow] = useState(false);
 

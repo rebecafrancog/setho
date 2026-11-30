@@ -1,8 +1,4 @@
-"""CPFs e CNPJs válidos para os testes (gerados, não pertencem a ninguém).
-
-Cada chamada devolve um número diferente, porque o SETHO não aceita dois
-cadastros com o mesmo documento.
-"""
+"""CPFs e CNPJs válidos para os testes (gerados, não pertencem a ninguém)."""
 
 from itertools import count
 

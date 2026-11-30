@@ -1,10 +1,5 @@
 "use client";
-/**
- * Página "Seja Apoiador SETHO" (#/apoiar).
- *
- * Explica o selo e leva ao Apoia.se. Quem já apoiou informa o e-mail usado lá
- * e o pedido fica esperando a equipe SETHO conferir (ver AdminPanel).
- */
+/** Página "Seja Apoiador SETHO" (#/apoiar). */
 import { useEffect, useState } from "react";
 import { BadgeCheck, Clock, ExternalLink, HeartHandshake } from "lucide-react";
 import { toast } from "sonner";

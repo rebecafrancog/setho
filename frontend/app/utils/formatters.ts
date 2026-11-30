@@ -10,11 +10,6 @@ export const date = (value: string) =>
 /** Teto por doação (o mesmo da API, em backend/routes/doacao_routes.py). */
 export const DOACAO_MAXIMA = 100000;
 
-/**
- * Campo "Outro valor" da doação: deixa só números e uma vírgula, com até 2
- * casas decimais e até 6 dígitos antes da vírgula. Ponto vira vírgula
- * ("12.5" → "12,5"); letras, sinais e "e" (notação científica) somem.
- */
 export function textoDeValor(texto: string) {
   const limpo = texto.replace(/\./g, ",").replace(/[^\d,]/g, "");
   const [inteiro = "", ...resto] = limpo.split(",");

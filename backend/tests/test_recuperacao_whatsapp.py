@@ -10,7 +10,7 @@ import whatsapp_service
 from models import User, db
 from routes import auth_routes
 
-EMAIL = "usuario@setho.com"  # conta de demonstração, WhatsApp (83) 98888-0001
+EMAIL = "usuario@setho.com"
 CONFIGURACOES = (
     "WHATSAPP_PROVEDORES", "WHATSAPP_TOKEN", "WHATSAPP_PHONE_ID", "WHATSAPP_TEMPLATE",
     "WHATSAPP_IDIOMA", "WHATSAPP_API_VERSAO", "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN",
@@ -65,7 +65,6 @@ def test_canal_desconhecido_e_recusado(client, envios):
 
 
 def test_mesma_resposta_exista_ou_nao_a_conta(client, envios):
-    # Nem a mensagem nem o número entregam se o e-mail tem conta no SETHO.
     existe = _pedir(client, "whatsapp").get_json()
     nao_existe = _pedir(client, "whatsapp", "ninguem@setho.com").get_json()
     assert existe == nao_existe
@@ -80,8 +79,6 @@ def test_conta_sem_whatsapp_recebe_por_email(client, app, envios):
     _pedir(client, "whatsapp")
     assert envios["whatsapp"] == [] and envios["email"][-1][0] == EMAIL
 
-
-# ---------- o serviço que fala com a Meta ----------
 
 class _Resposta:
     status = 200
@@ -110,10 +107,9 @@ def test_envia_no_formato_da_meta(monkeypatch, meta_configurada):
     assert pedido.full_url == "https://graph.facebook.com/v23.0/123456/messages"
     assert pedido.get_header("Authorization") == "Bearer token-de-teste"
     corpo = json.loads(pedido.data)
-    assert corpo["to"] == "5583988880001"  # o 55 do Brasil é colocado aqui
+    assert corpo["to"] == "5583988880001"
     assert corpo["template"]["name"] == "codigo_setho"
     assert corpo["template"]["language"]["code"] == "pt_BR"
-    # Modelo de autenticação: o código vai no texto E no botão "copiar código".
     textos = [p["text"] for c in corpo["template"]["components"] for p in c["parameters"]]
     assert textos == ["123456", "123456"]
 
@@ -134,10 +130,7 @@ def test_meta_recusa_e_o_codigo_aparece_no_terminal(monkeypatch, capsys, meta_co
     assert whatsapp_service.enviar_codigo_whatsapp("83988880001", "111222") == "terminal"
     assert "111222" in capsys.readouterr().out
 
-
-# ---------- Twilio ----------
-
-MODELO = "HX" + "0123456789abcdef" * 2  # formato de um modelo de verdade
+MODELO = "HX" + "0123456789abcdef" * 2
 
 
 @pytest.fixture()
@@ -155,7 +148,6 @@ def test_twilio_envia_no_formato_dela(monkeypatch, twilio_configurada):
     pedidos = []
     monkeypatch.setattr(whatsapp_service.urllib.request, "urlopen",
                         lambda pedido, timeout: pedidos.append(pedido) or _Resposta())
-    # Sem a Meta configurada, a Twilio (2ª da lista) é quem envia.
     assert whatsapp_service.enviar_codigo_whatsapp("83988880001", "123456") == "twilio"
     pedido = pedidos[0]
     assert pedido.full_url == "https://api.twilio.com/2010-04-01/Accounts/AC123/Messages.json"
@@ -164,7 +156,6 @@ def test_twilio_envia_no_formato_dela(monkeypatch, twilio_configurada):
     assert campos["From"] == "whatsapp:+14155238886"
     assert campos["To"] == "whatsapp:+5583988880001"
     assert campos["ContentSid"] == MODELO
-    # Modelo do Sandbox "Your {{1}} code is {{2}}": nome e código.
     assert json.loads(campos["ContentVariables"]) == {"1": "SETHO", "2": "123456"}
 
 
@@ -242,9 +233,6 @@ def test_rota_manda_a_validade_do_codigo(client, monkeypatch):
     client.post("/auth/forgot", json={"email": EMAIL, "canal": "whatsapp"})
     assert recebidos == [15]
 
-
-
-# ---------- Meta sem modelo: texto livre ----------
 
 def test_meta_sem_modelo_manda_texto_livre_em_portugues(monkeypatch, meta_configurada):
     monkeypatch.delenv("WHATSAPP_TEMPLATE")

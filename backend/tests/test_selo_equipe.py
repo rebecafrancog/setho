@@ -34,8 +34,6 @@ def _me(client, headers):
     return client.get("/auth/me", headers=headers).get_json()
 
 
-# ---------- pedido da pessoa ----------
-
 def test_pedido_exige_login_e_email_valido(client, patas):
     assert client.post("/api/apoio/pedido", json={"email": "a@b.com"}).status_code == 401
     assert client.post("/api/apoio/pedido", headers=patas, json={"email": "nao-e-email"}).status_code == 400
@@ -51,11 +49,9 @@ def test_pedido_fica_pendente_e_nao_repete(client, patas):
 
 
 def test_quem_ja_tem_o_selo_nao_pede_de_novo(client, usuario):
-    assert _me(client, usuario)["supporter"] is True  # usuário de demonstração
+    assert _me(client, usuario)["supporter"] is True
     assert client.post("/api/apoio/pedido", headers=usuario, json={"email": "x@apoia.com"}).status_code == 400
 
-
-# ---------- só a equipe ----------
 
 @pytest.mark.parametrize("rota,metodo", [
     ("/api/admin/pedidos", "get"),
@@ -63,6 +59,8 @@ def test_quem_ja_tem_o_selo_nao_pede_de_novo(client, usuario):
     ("/api/admin/contas?busca=setho", "get"),
     ("/api/admin/contas/1/selo", "put"),
 ])
+
+
 def test_area_da_equipe_e_fechada_para_os_outros(client, usuario, ong_a, rota, metodo):
     for headers in (usuario, ong_a):
         assert getattr(client, metodo)(rota, headers=headers, json={}).status_code == 403
@@ -80,10 +78,8 @@ def test_equipe_aprova_pedido_e_a_pessoa_ganha_o_selo(client, equipe, patas):
     assert r.status_code == 200
     assert _me(client, patas)["supporter"] is True
     assert any("selo Apoiador SETHO" in t for t in _textos(client, patas))
-    # O selo aparece na página pública da ONG.
     org = next(o for o in client.get("/api/orgs").get_json() if o["name"] == "Patas Solidárias")
     assert org["supporter"] is True
-    # Um pedido só é analisado uma vez, e sai da lista de pendentes.
     again = client.put(f"/api/admin/pedidos/{pedidos[0]['id']}", headers=equipe, json={"status": "recusado"})
     assert again.status_code == 409
     assert client.get("/api/admin/pedidos", headers=equipe).get_json() == []
@@ -95,7 +91,6 @@ def test_equipe_recusa_pedido_e_a_pessoa_e_avisada(client, equipe, patas):
     client.put(f"/api/admin/pedidos/{pedido['id']}", headers=equipe, json={"status": "recusado"})
     assert _me(client, patas)["supporter"] is False
     assert any("Não encontramos o seu apoio" in t for t in _textos(client, patas))
-    # Depois de recusado, pode fazer um novo pedido.
     assert client.post("/api/apoio/pedido", headers=patas, json={"email": "certo@apoia.com"}).status_code == 201
 
 
@@ -108,7 +103,6 @@ def test_equipe_busca_conta_e_da_ou_tira_o_selo(client, equipe, patas):
     client.post("/api/apoio/pedido", headers=patas, json={"email": "patas@apoia.com"})
     r = client.put(f"/api/admin/contas/{conta['id']}/selo", headers=equipe, json={"supporter": True})
     assert r.get_json()["supporter"] is True
-    # O pedido pendente da conta foi resolvido junto.
     assert client.get("/api/apoio/pedido", headers=patas).get_json()["status"] == "aprovado"
 
     r = client.put(f"/api/admin/contas/{conta['id']}/selo", headers=equipe, json={"supporter": False})
@@ -119,7 +113,6 @@ def test_equipe_busca_conta_e_da_ou_tira_o_selo(client, equipe, patas):
 def test_quem_sai_da_equipe_perde_o_acesso_na_hora(client, app, equipe):
     assert client.get("/api/admin/pedidos", headers=equipe).status_code == 200
     app.test_cli_runner().invoke(admin, ["equipe@setho.com", "--remover"])
-    # O mesmo token, que ainda não venceu, já não abre a área da equipe.
     assert client.get("/api/admin/pedidos", headers=equipe).status_code == 403
 
 

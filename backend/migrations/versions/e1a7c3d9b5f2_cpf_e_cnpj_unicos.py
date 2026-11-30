@@ -1,22 +1,7 @@
-"""CPF nas contas de voluntário e CNPJ único nas ONGs
-
-- users.cpf: CPF da conta de voluntário (só números, único). Contas que já
-  existiam ficam sem CPF.
-- organizations.cnpj: passa a ser guardado só com números e fica único.
-  Os CNPJs que já existiam são padronizados aqui; se dois virarem o mesmo
-  número, o primeiro fica com ele e os outros ficam vazios (a regra de
-  unicidade não deixaria a migração terminar).
-
-Revision ID: e1a7c3d9b5f2
-Revises: d6e1f4b8a2c9
-Create Date: 2026-11-22 10:00:00
-
-"""
+"""CPF nas contas de voluntário e CNPJ único nas ONGs"""
 from alembic import op
 import sqlalchemy as sa
 
-
-# revision identifiers, used by Alembic.
 revision = 'e1a7c3d9b5f2'
 down_revision = 'd6e1f4b8a2c9'
 branch_labels = None

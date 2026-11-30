@@ -1,11 +1,4 @@
-"""Doações.
-
-O SETHO não recebe nem movimenta dinheiro: o POST registra a doação.
-- ONG com chave Pix: a pessoa paga direto para a ONG (Pix de verdade) e a
-  doação fica "pendente" até a ONG confirmar que o dinheiro chegou. Só então
-  o valor soma na meta (ver confirmar_doacao).
-- ONG sem chave Pix: Pix de demonstração; a doação já nasce "confirmada".
-"""
+"""Doações."""
 
 from decimal import Decimal, InvalidOperation
 
@@ -26,7 +19,7 @@ from models import (
 
 donation_bp = Blueprint("donations", __name__, url_prefix="/api")
 
-DOACAO_MAXIMA = Decimal("100000.00")  # R$ 100.000,00 por doação
+DOACAO_MAXIMA = Decimal("100000.00")
 
 
 def _campaign(target_id, target_kind):
@@ -55,21 +48,17 @@ def create_donation():
         return error
 
     data = request.get_json() or {}
-    # Decimal (e não float) porque a coluna é Numeric(12, 2): somar float com
-    # Decimal dá erro, e float acumula erros de arredondamento em dinheiro.
     try:
         amount = Decimal(str(data.get("amount", 0))).quantize(Decimal("0.01"))
     except (InvalidOperation, TypeError, ValueError):
         amount = Decimal("0")
     if not amount.is_finite() or amount < 1:
         return jsonify({"error": "Informe um valor de pelo menos R$ 1."}), 400
-    # Teto por doação: evita valores digitados por engano (ex.: um zero a mais)
-    # e fica bem abaixo do limite da coluna Numeric(12, 2). O site usa o mesmo.
     if amount > DOACAO_MAXIMA:
         return jsonify({"error": "O valor máximo por doação é R$ 100.000,00."}), 400
 
     org = db.session.get(Organization, data.get("org_id"))
-    if not org or org.deactivated_at:  # ONG que excluiu a conta não recebe doações
+    if not org or org.deactivated_at:
         return jsonify({"error": "ONG não encontrada"}), 404
 
     target_id = data.get("target_id")
@@ -77,12 +66,8 @@ def create_donation():
     campaign = _campaign(target_id, target_kind)
     if target_id and not campaign:
         return jsonify({"error": "Necessidade ou projeto não encontrado"}), 404
-    # A campanha precisa ser da MESMA ONG que recebe a doação. Sem isto, dava
-    # para doar "para a ONG A" e fazer subir a meta de uma campanha da ONG B.
     if campaign and campaign.org_id != org.id:
         return jsonify({"error": "Esta necessidade ou projeto não pertence a esta ONG"}), 400
-    # O título vem do banco, não do navegador: assim ninguém grava um texto
-    # qualquer no histórico de doações.
     target_title = campaign.title if campaign else "Apoio à organização"
 
     donation = Donation(

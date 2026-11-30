@@ -37,7 +37,7 @@ def test_cadastro_e_email_duplicado(client):
 
 
 def test_doacao_soma_valores_em_centavos_exatos(client, usuario, ids):
-    """Com Float, 1.10 + 2.20 viraria 3.3000000000000003. Com Numeric fica exato."""
+    """Com Float, 1.10 + 2.20 viraria 3.3000000000000003."""
     need = ids["need_a"]
     for valor in ("1.10", "2.20"):
         r = client.post("/api/donations", headers=usuario, json={

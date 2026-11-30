@@ -16,21 +16,11 @@ const NOMES: Record<Canal, string> = {
   whatsapp: 'WhatsApp cadastrado na conta',
 };
 
-/**
- * Página "Recuperar acesso", em duas etapas:
- *  1. a pessoa informa o e-mail e escolhe receber o código por e-mail, por
- *     SMS ou pelo WhatsApp da conta (só aparecem as formas que o servidor
- *     tem configuradas); o backend envia um código de 6 dígitos;
- *  2. ela digita o código e escolhe a nova senha.
- * A mensagem da etapa 1 é sempre a mesma (exista a conta ou não), e a tela
- * nunca mostra o número do WhatsApp: assim ninguém descobre quais e-mails
- * têm conta no SETHO.
- */
+/** Página "Recuperar acesso", em duas etapas: 1. */
 export function PasswordRecovery() {
   const [email, setEmail] = useState('');
   const [canal, setCanal] = useState<Canal>('email');
   const [message, setMessage] = useState('');
-  // Formas de envio disponíveis. Começa só com e-mail, que sempre existe.
   const [canais, setCanais] = useState<Canal[]>(['email']);
 
   useEffect(() => {
@@ -48,7 +38,6 @@ export function PasswordRecovery() {
       busyText="Enviando código…"
       fields={[
         field('email', 'E-mail cadastrado', 'email'),
-        // Com uma forma só (e-mail), não há o que escolher.
         ...(canais.length > 1
           ? [{key: 'canal', label: 'Receber o código por', options: canais.map((c) => ({value: c, label: NOMES[c]}))}]
           : []),

@@ -80,13 +80,12 @@ def test_cinco_erros_anulam_o_codigo(client, caixa):
     errado = "000000" if codigo != "000000" else "111111"
     for _ in range(5):
         assert redefinir(client, errado).status_code == 400
-    # Mesmo o código certo não vale mais: precisa pedir outro.
     assert redefinir(client, codigo).status_code == 400
 
 
 def test_codigo_novo_anula_o_anterior(app, client, caixa):
     primeiro = pedir_codigo(client, caixa)
-    PasswordResetToken.query.one().created_at -= timedelta(minutes=2)  # passa do intervalo de 60 s
+    PasswordResetToken.query.one().created_at -= timedelta(minutes=2)
     db.session.commit()
     segundo = pedir_codigo(client, caixa)
     if primeiro != segundo:

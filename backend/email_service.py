@@ -1,19 +1,4 @@
-"""Envio de e-mails do SETHO (hoje: código de recuperação de senha).
-
-Dois provedores, configurados em backend/.env:
-  - gmail: SMTP do Google, com uma "senha de app" da conta da equipe.
-  - brevo: serviço de e-mail transacional (plano gratuito), via API HTTP.
-
-EMAIL_PROVEDORES define a ordem de tentativa, ex.: "gmail,brevo". Se o
-primeiro falhar (rede bloqueada, chave errada...), tenta o próximo.
-
-Plano B: se nenhum provedor estiver configurado ou todos falharem, a
-mensagem é escrita no terminal do backend. Assim a recuperação de senha
-pode ser demonstrada mesmo sem e-mail (ex.: rede da faculdade bloqueando).
-
-Este é o ÚNICO arquivo que conhece os provedores: as rotas só chamam
-enviar_email(). Nenhuma biblioteca extra: smtplib e urllib vêm no Python.
-"""
+"""Envio de e-mails do SETHO (hoje: código de recuperação de senha)."""
 
 import json
 import logging
@@ -27,7 +12,7 @@ from email.message import EmailMessage
 log = logging.getLogger(__name__)
 
 NOME_REMETENTE = "SETHO"
-TIMEOUT = 15  # segundos: sem isso, uma rede bloqueada travaria o pedido
+TIMEOUT = 15
 
 
 class FalhaEnvio(Exception):
@@ -49,10 +34,9 @@ def _gmail(para: str, assunto: str, texto: str, html: str | None) -> None:
         msg.add_alternative(html, subtype="html")
 
     try:
-        # Porta 465 = SMTP com criptografia desde o início (SSL).
         with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=TIMEOUT,
                               context=ssl.create_default_context()) as smtp:
-            smtp.login(usuario, senha.replace(" ", ""))  # o Google mostra a senha com espaços
+            smtp.login(usuario, senha.replace(" ", ""))
             smtp.send_message(msg)
     except smtplib.SMTPAuthenticationError:
         raise FalhaEnvio("Gmail recusou o login: confira GMAIL_USUARIO e a senha de app")
@@ -82,13 +66,12 @@ def _brevo(para: str, assunto: str, texto: str, html: str | None) -> None:
     )
     try:
         with urllib.request.urlopen(pedido, timeout=TIMEOUT):
-            pass  # 2xx = aceito pelo Brevo
+            pass
     except urllib.error.HTTPError as erro:
         detalhe = erro.read().decode("utf-8", "replace")[:200]
         raise FalhaEnvio(f"Brevo recusou ({erro.code}): {detalhe}")
     except (urllib.error.URLError, OSError) as erro:
         raise FalhaEnvio(f"Brevo indisponível: {erro}")
-
 
 PROVEDORES = {"gmail": _gmail, "brevo": _brevo}
 
@@ -99,10 +82,7 @@ def provedores_configurados() -> list[str]:
 
 
 def enviar_email(para: str, assunto: str, texto: str, html: str | None = None) -> str:
-    """Tenta cada provedor na ordem; devolve o nome de quem enviou.
-
-    Devolve "terminal" quando caiu no plano B (mensagem escrita no log).
-    """
+    """Tenta cada provedor na ordem; devolve o nome de quem enviou."""
     for nome in provedores_configurados():
         try:
             PROVEDORES[nome](para, assunto, texto, html)
@@ -111,7 +91,6 @@ def enviar_email(para: str, assunto: str, texto: str, html: str | None = None) -
         except FalhaEnvio as erro:
             log.warning("Falha ao enviar por %s: %s", nome, erro)
 
-    # Plano B: sem e-mail, a mensagem aparece no terminal do backend.
     print(
         "\n" + "=" * 60 +
         f"\n[SETHO] E-mail NÃO enviado (nenhum provedor disponível)."

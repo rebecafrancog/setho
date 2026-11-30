@@ -7,13 +7,15 @@ from validacao import DadoInvalido, chave_pix
 
 
 @pytest.mark.parametrize("digitado,guardado", [
-    ("529.982.247-25", "52998224725"),                       # CPF
-    ("11.222.333/0001-81", "11222333000181"),                # CNPJ
-    ("  Doacoes@ONG.org.br ", "doacoes@ong.org.br"),         # e-mail
-    ("+55 (83) 99999-0000", "+5583999990000"),               # celular com +55
-    ("(83) 99999-0000", "+5583999990000"),                   # celular com DDD entre parênteses
-    ("123E4567-E89B-12D3-A456-426614174000", "123e4567-e89b-12d3-a456-426614174000"),  # aleatória
+    ("529.982.247-25", "52998224725"),
+    ("11.222.333/0001-81", "11222333000181"),
+    ("  Doacoes@ONG.org.br ", "doacoes@ong.org.br"),
+    ("+55 (83) 99999-0000", "+5583999990000"),
+    ("(83) 99999-0000", "+5583999990000"),
+    ("123E4567-E89B-12D3-A456-426614174000", "123e4567-e89b-12d3-a456-426614174000"),
 ])
+
+
 def test_chave_pix_aceita_os_formatos_do_banco_central(digitado, guardado):
     assert chave_pix(digitado) == guardado
 
@@ -24,21 +26,22 @@ def test_chave_pix_vazia_vira_none(vazio):
 
 
 @pytest.mark.parametrize("invalida", [
-    "529.982.247-26",        # CPF com dígito verificador errado
-    "111.111.111-11",        # CPF com números repetidos
-    "11.222.333/0001-82",    # CNPJ com dígito verificador errado
-    "doacoes@ong",           # e-mail sem domínio completo
-    "+55 99999-0000",        # celular sem DDD
-    "minha-chave",           # texto qualquer
-    "12345",                 # poucos números
+    "529.982.247-26",
+    "111.111.111-11",
+    "11.222.333/0001-82",
+    "doacoes@ong",
+    "+55 99999-0000",
+    "minha-chave",
+    "12345",
 ])
+
+
 def test_chave_pix_recusa_valores_invalidos(invalida):
     with pytest.raises(DadoInvalido):
         chave_pix(invalida)
 
 
 def test_cpf_invalido_sugere_formato_de_celular():
-    # 83999990000 não é um CPF válido: provavelmente é um celular sem o +55.
     with pytest.raises(DadoInvalido, match=r"\+55"):
         chave_pix("83999990000")
 
@@ -48,7 +51,6 @@ def test_ong_cadastra_edita_e_remove_a_chave_pix(client, ong_a):
     assert r.status_code == 200
     assert r.get_json()["org"]["pixKey"] == "11222333000181"
 
-    # A chave aparece no perfil público, para a tela de doação gerar o Pix.
     org_id = r.get_json()["org"]["id"]
     publica = next(o for o in client.get("/api/orgs").get_json() if o["id"] == org_id)
     assert publica["pixKey"] == "11222333000181"

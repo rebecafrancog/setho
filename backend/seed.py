@@ -1,18 +1,4 @@
-"""Popula o banco com contas e dados de demonstração do SETHO.
-
-Como usar (com o venv ativado, dentro da pasta backend):
-    flask --app app db upgrade   # cria/atualiza as tabelas (migrações)
-    python seed.py
-
-O script é idempotente: pode rodar quantas vezes quiser. Se uma conta ou
-cadastro já existir, ele é mantido e nada é duplicado.
-
-Contas criadas (senha 123456):
-    usuario@setho.com  -> pessoa usuária (doa e se voluntaria)
-    ong@setho.com      -> ONG "Instituto Raízes do Amanhã"
-    As duas contas acima têm o selo "Apoiador SETHO", para demonstração.
-    + duas ONGs extras para o catálogo ficar mais rico
-"""
+"""Popula o banco com contas e dados de demonstração do SETHO."""
 
 from datetime import date, timedelta
 
@@ -20,14 +6,12 @@ from app import app
 from models import Need, Opportunity, Organization, Project, User, db
 
 SENHA_DEMO = "123456"
-# Contas de demonstração que exibem o selo "Apoiador SETHO".
 APOIADORES_DEMO = {"usuario@setho.com", "ong@setho.com"}
 
 
 def em_dias(n: int) -> str:
     """Datas sempre no futuro, para as vagas e prazos nunca 'vencerem'."""
     return (date.today() + timedelta(days=n)).isoformat()
-
 
 ONGS = [
     {
@@ -122,7 +106,7 @@ def obter_ou_criar_usuario(name, email, city, role, **extras):
     user = User(name=name, email=email, city=city, role=role, supporter=email in APOIADORES_DEMO, **extras)
     user.set_password(SENHA_DEMO)
     db.session.add(user)
-    db.session.flush()  # gera o id sem fechar a transação
+    db.session.flush()
     return user, True
 
 
@@ -155,7 +139,6 @@ def popular():
 
     db.session.commit()
     print("Seed concluído. Senha de todas as contas: " + SENHA_DEMO)
-
 
 if __name__ == "__main__":
     with app.app_context():

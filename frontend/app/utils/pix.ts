@@ -1,24 +1,10 @@
-/**
- * Pix "copia e cola" (BR Code) gerado a partir da chave Pix da ONG.
- *
- * O BR Code é o texto padronizado pelo Banco Central que vira o QR Code do
- * Pix. Ele é uma sequência de campos no formato ID + tamanho + valor
- * (padrão EMV), terminando com um código de verificação (CRC16). Qualquer
- * app de banco lê esse texto: o dinheiro vai direto para a conta da chave,
- * sem passar pelo SETHO.
- *
- * Referência: Manual de Padrões para Iniciação do Pix (Banco Central).
- */
+/** Pix "copia e cola" (BR Code) gerado a partir da chave Pix da ONG. */
 
 /** Um campo EMV: ID de 2 dígitos + tamanho com 2 dígitos + valor. */
 function campo(id: string, valor: string) {
   return id + String(valor.length).padStart(2, "0") + valor;
 }
 
-/**
- * Nome e cidade do recebedor só aceitam letras sem acento, números e
- * espaços, com tamanho máximo (25 e 15 caracteres).
- */
 function textoSimples(texto: string, maximo: number) {
   return texto
     .normalize("NFD")
@@ -52,10 +38,7 @@ export type PixCobranca = {
   cidade: string;
   /** Valor em reais. */
   valor: number;
-  /**
-   * Identificador da doação (até 25 letras e números). "***" quando não há
-   * um: o app do banco aceita do mesmo jeito.
-   */
+  /** Identificador da doação (até 25 letras e números). */
   identificador?: string;
 };
 
@@ -70,16 +53,16 @@ export function pixCopiaECola({
   const txid =
     (identificador || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 25) || "***";
   const semCrc =
-    campo("00", "01") + // versão do padrão
+    campo("00", "01") +
     campo("26", campo("00", "br.gov.bcb.pix") + campo("01", chave)) +
-    campo("52", "0000") + // categoria do recebedor (não informada)
-    campo("53", "986") + // moeda: real
+    campo("52", "0000") +
+    campo("53", "986") +
     campo("54", valor.toFixed(2)) +
     campo("58", "BR") +
     campo("59", textoSimples(nome, 25) || "ONG") +
     campo("60", textoSimples(cidade, 15) || "BRASIL") +
     campo("62", campo("05", txid)) +
-    "6304"; // início do campo do CRC, que é calculado sobre todo o texto
+    "6304";
   return semCrc + crc16(semCrc);
 }
 
@@ -92,10 +75,7 @@ export function tipoDaChavePix(chave: string) {
   return "chave aleatória";
 }
 
-/**
- * Confere a chave antes de enviar o cadastro (o backend confere de novo).
- * Devolve uma mensagem de erro, ou "" se a chave parece válida ou está vazia.
- */
+/** Confere a chave antes de enviar o cadastro (o backend confere de novo). */
 export function erroNaChavePix(valor: string) {
   const texto = valor.trim();
   if (!texto) return "";

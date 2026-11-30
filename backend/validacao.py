@@ -1,18 +1,10 @@
-"""Regras de negócio para os dados que as ONGs cadastram.
-
-Cada função recebe o valor que veio do navegador e devolve o valor já
-convertido, ou levanta DadoInvalido com uma mensagem para a pessoa.
-As rotas transformam DadoInvalido em resposta 400 (pedido inválido).
-
-Por que aqui e não só no formulário: qualquer pessoa pode chamar a API
-direto, sem passar pela tela. Quem garante as regras é o backend.
-"""
+"""Regras de negócio para os dados que as ONGs cadastram."""
 
 import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
-META_MAXIMA = Decimal("10000000000")  # limite da coluna Numeric(12, 2)
+META_MAXIMA = Decimal("10000000000")
 VAGAS_MAXIMAS = 10000
 
 
@@ -45,12 +37,7 @@ def vagas(valor) -> int:
 
 
 def data_futura(valor, campo: str = "A data", atual: str | None = None) -> str:
-    """Data no formato AAAA-MM-DD, de hoje em diante.
-
-    `atual` é a data já gravada: numa edição, manter a mesma data (mesmo que
-    já tenha passado) é permitido, para a ONG conseguir editar outros campos
-    de uma vaga ou campanha antiga.
-    """
+    """Data no formato AAAA-MM-DD, de hoje em diante."""
     texto = str(valor or "").strip()
     try:
         dia = date.fromisoformat(texto)
@@ -67,10 +54,6 @@ def prazo_opcional(valor, atual: str | None = None) -> str | None:
         return None
     return data_futura(valor, "O prazo", atual)
 
-
-# ---------- Endereço e contato (cadastro de usuários e ONGs) ----------
-
-# As 27 unidades federativas do Brasil.
 UFS = {
     "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA",
     "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
@@ -90,7 +73,7 @@ def uf(valor) -> str:
 
 
 def cep(valor) -> str:
-    """CEP com 8 números. Guardado sem traço: "58055000"."""
+    """CEP com 8 números."""
     numeros = _so_digitos(valor)
     if len(numeros) != 8:
         raise DadoInvalido("O CEP precisa ter 8 números, por exemplo 58055-000.")
@@ -98,20 +81,14 @@ def cep(valor) -> str:
 
 
 def whatsapp(valor) -> str:
-    """Celular ou fixo com DDD: 10 ou 11 números, sem o +55.
-
-    Guardado só com números ("83999990001"); a tela formata para mostrar
-    e monta o link https://wa.me/55<numero>.
-    """
+    """Celular ou fixo com DDD: 10 ou 11 números, sem o +55."""
     numeros = _so_digitos(valor)
     if numeros.startswith("55") and len(numeros) in (12, 13):
-        numeros = numeros[2:]  # aceita quem digitou com o código do país
+        numeros = numeros[2:]
     if len(numeros) not in (10, 11) or numeros[0] == "0" or numeros[:2] < "11":
         raise DadoInvalido("Informe o WhatsApp com DDD, por exemplo (83) 99999-0000.")
     return numeros
 
-
-# ---------- Chave Pix da ONG (doações vão direto para a conta dela) ----------
 
 def _cpf_valido(numeros: str) -> bool:
     if len(numeros) != 11 or numeros == numeros[0] * 11:
@@ -133,22 +110,12 @@ def _cnpj_valido(numeros: str) -> bool:
             return False
     return True
 
-
 _EVP = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def chave_pix(valor) -> str | None:
-    """Chave Pix nos formatos do Banco Central, já padronizada.
-
-    - e-mail: em minúsculas;
-    - chave aleatória: o código de 36 caracteres, em minúsculas;
-    - celular: +55 + DDD + número ("+5583999990000"). Precisa começar com +55
-      ou ter parênteses no DDD, para não ser confundido com um CPF;
-    - CPF (11 números) e CNPJ (14 números): só os números, com os dígitos
-      verificadores conferidos.
-    Vazio = a ONG não recebe por Pix (a tela mostra o Pix de demonstração).
-    """
+    """Chave Pix nos formatos do Banco Central, já padronizada."""
     texto = str(valor or "").strip()
     if not texto:
         return None
@@ -182,10 +149,8 @@ def chave_pix(valor) -> str | None:
     )
 
 
-# ---------- Documentos: CPF (voluntário) e CNPJ (ONG) ----------
-
 def cpf(valor) -> str:
-    """CPF com dígitos verificadores corretos. Guardado só com os números."""
+    """CPF com dígitos verificadores corretos."""
     numeros = _so_digitos(valor)
     if not _cpf_valido(numeros):
         raise DadoInvalido("CPF inválido. Confira os 11 números.")
@@ -193,7 +158,7 @@ def cpf(valor) -> str:
 
 
 def cnpj(valor) -> str:
-    """CNPJ com dígitos verificadores corretos. Guardado só com os números."""
+    """CNPJ com dígitos verificadores corretos."""
     numeros = _so_digitos(valor)
     if not _cnpj_valido(numeros):
         raise DadoInvalido("CNPJ inválido. Confira os 14 números.")
@@ -204,16 +169,13 @@ def so_numeros(valor) -> str:
     """Só os números de um texto (ex.: para comparar um CNPJ já gravado)."""
     return _so_digitos(valor)
 
-
-# ---------- Vagas de voluntariado ----------
-
 STATUS_VAGA = ("Ativo", "Encerrado")
 
 
 def data_de_termino(valor, inicio: str, atual: str | None = None) -> str:
     """Data de término estimada da vaga (RN03): futura e não antes do início."""
     termino = data_futura(valor, "A data de término", atual)
-    if termino < inicio:  # AAAA-MM-DD: comparar o texto é comparar as datas
+    if termino < inicio:
         raise DadoInvalido("A data de término não pode ser antes da data de início.")
     return termino
 
@@ -224,10 +186,6 @@ def status_vaga(valor) -> str:
         raise DadoInvalido("Status inválido: use Ativo ou Encerrado.")
     return valor
 
-
-
-# ---------- Contas: nome da pessoa e senha forte ----------
-
 NOME_MAXIMO = 120
 SENHA_MINIMA = 8
 SENHA_MAXIMA = 128
@@ -235,12 +193,7 @@ _PONTUACAO_DO_NOME = " '-.’"
 
 
 def nome_pessoa(valor) -> str:
-    """Nome de pessoa (voluntário ou responsável pela ONG): só letras.
-
-    Aceita acentos, espaços, hífen, apóstrofo e ponto ("Maria D'Ávila",
-    "Ana-Luísa", "J. Silva"). Números e outros símbolos são recusados.
-    Espaços repetidos viram um só.
-    """
+    """Nome de pessoa (voluntário ou responsável pela ONG): só letras."""
     nome = " ".join(str(valor or "").split())
     if not nome:
         raise DadoInvalido("Preencha o nome.")
@@ -256,11 +209,7 @@ def nome_pessoa(valor) -> str:
 
 
 def senha_forte(valor) -> str:
-    """Senha nova: pelo menos 8 caracteres, com letra, número e caractere especial.
-
-    Vale para criar conta, trocar e recuperar a senha. O login de contas
-    antigas não muda: quem já tem senha continua entrando com ela.
-    """
+    """Senha nova: pelo menos 8 caracteres, com letra, número e caractere especial."""
     senha = str(valor or "")
     faltando = []
     if len(senha) < SENHA_MINIMA:

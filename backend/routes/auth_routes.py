@@ -1,9 +1,4 @@
-"""Autenticação e dados da conta logada.
-
-GET/POST aqui respondem sem prefixo /api, como /auth/login, para manter
-o que já existia no app.py. O token JWT vai no header:
-Authorization: Bearer <access_token>
-"""
+"""Autenticação e dados da conta logada."""
 
 import hashlib
 import hmac
@@ -28,8 +23,6 @@ from models import Favorite, Notification, Organization, PasswordResetToken, Use
 
 auth_bp = Blueprint("auth", __name__)
 
-# Validação feita AQUI, no backend: a do formulário pode ser pulada por quem
-# chama a API direto. Formato simples: algo@dominio.algo, sem espaços.
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -40,8 +33,6 @@ def email_valido(email: str) -> bool:
 @auth_bp.route("/auth/register", methods=["POST"])
 def register():
     data = request.get_json() or {}
-    # Cadastro pelo "Entrar com Google": no lugar de e-mail e senha vem a
-    # credencial do Google, e o e-mail é o que o Google confirmou.
     google = verificar_credencial(data["google_credential"]) if data.get("google_credential") else None
     required_fields = ["name", "city", "state", "cep", "phone", "role"]
     if not google:
@@ -55,8 +46,6 @@ def register():
     email = google["email"] if google else str(data["email"]).strip().lower()
     if not email_valido(email):
         return jsonify({"error": "Informe um e-mail válido, como nome@exemplo.com"}), 400
-    # Senha forte (letra, número e caractere especial) e nome só com letras:
-    # regras em validacao.py; um valor errado vira resposta 400.
     if not google:
         senha_forte(data["password"])
     nome = nome_pessoa(data["name"])
@@ -67,17 +56,12 @@ def register():
     if google and User.query.filter_by(google_sub=google["sub"]).first():
         return jsonify({"error": "Esta conta Google já está cadastrada. Use Entrar com Google."}), 409
 
-    # Documento de cada tipo de conta: CPF para voluntário, CNPJ para ONG.
-    # Os dois precisam ter os dígitos certos e não podem estar em uso.
     numero_cpf = None
     if data["role"] == "user":
         numero_cpf = cpf(data.get("cpf"))
         if User.query.filter_by(cpf=numero_cpf).first():
             return jsonify({"error": "Este CPF já tem uma conta no SETHO."}), 409
     else:
-        # O CNPJ é gravado no perfil da ONG (POST /api/ong/profile), logo
-        # depois. Conferir AGORA evita criar uma conta de ONG que não
-        # conseguiria terminar o cadastro.
         numero_cnpj = cnpj(data.get("cnpj"))
         if Organization.query.filter_by(cnpj=numero_cnpj).first():
             return jsonify({"error": "Este CNPJ já está cadastrado no SETHO."}), 409
@@ -87,21 +71,19 @@ def register():
         email=email,
         role=data["role"],
         city=data["city"].strip(),
-        # Validados em validacao.py; um valor errado vira resposta 400.
         state=uf(data["state"]),
         cep=cep(data["cep"]),
         phone=whatsapp(data["phone"]),
         cpf=numero_cpf,
     )
     if google:
-        user.google_sub = google["sub"]  # sem senha: entra pelo Google
+        user.google_sub = google["sub"]
     else:
         user.set_password(data["password"])
     db.session.add(user)
     try:
         db.session.commit()
     except IntegrityError:
-        # Dois cadastros iguais ao mesmo tempo: o banco recusa o segundo.
         db.session.rollback()
         return jsonify({"error": "E-mail ou CPF já cadastrado."}), 409
 
@@ -141,15 +123,7 @@ def google_config():
 
 @auth_bp.route("/auth/google", methods=["POST"])
 def login_google():
-    """Entrar com Google.
-
-    - Conta Google já ligada a uma conta do SETHO: entra.
-    - Já existe conta com o mesmo e-mail (confirmado pelo Google): liga a
-      conta Google a ela e entra. Assim não nasce uma conta duplicada.
-    - Nenhuma conta: responde needs_registration, e o site mostra a tela
-      "Complete seu cadastro" (cidade, CPF/CNPJ etc.), que chama
-      /auth/register com a mesma credencial.
-    """
+    """Entrar com Google."""
     data = request.get_json(silent=True) or {}
     google = verificar_credencial(data.get("credential"))
 
@@ -184,17 +158,12 @@ def get_current_user():
 @auth_bp.route("/auth/me", methods=["DELETE"])
 @jwt_required()
 def delete_account():
-    """Exclui a própria conta (direito de eliminação da LGPD).
-
-    Pede a senha de novo: assim ninguém exclui a conta de outra pessoa que
-    deixou o computador aberto. Detalhes do que é apagado em exclusao.py.
-    """
+    """Exclui a própria conta (direito de eliminação da LGPD)."""
     user = current_user()
     data = request.get_json(silent=True) or {}
     if not user:
         return jsonify({"error": "Usuário não encontrado"}), 404
     if data.get("google_credential") and user.google_sub:
-        # Conta com Google: confirma entrando de novo com a MESMA conta Google.
         if verificar_credencial(data["google_credential"])["sub"] != user.google_sub:
             return jsonify({"error": "Confirme com a mesma conta Google desta conta."}), 403
     elif not user.check_password(str(data.get("password") or "")):
@@ -249,18 +218,13 @@ def change_password():
         return jsonify({"error": "Usuário não encontrado"}), 404
     password = senha_forte((request.get_json() or {}).get("password", ""))
     user.set_password(password)
-    # Desconecta os outros aparelhos: tokens antigos param de valer. Quem
-    # trocou a senha recebe um token novo para continuar logado aqui.
     user.token_version = (user.token_version or 0) + 1
     db.session.commit()
     return jsonify({"message": "Senha atualizada", "access_token": make_token(user)}), 200
 
-
-# ---------- Recuperação de senha por código enviado por e-mail ----------
-
 CODIGO_VALIDADE = timedelta(minutes=15)
 CODIGO_MAX_ERROS = 5
-CODIGO_INTERVALO = timedelta(seconds=60)  # evita encher a caixa de alguém de e-mails
+CODIGO_INTERVALO = timedelta(seconds=60)
 MENSAGEM_ENVIADO = (
     "Se houver uma conta com este e-mail, enviamos um código de 6 dígitos. "
     "Confira também a caixa de spam."
@@ -276,8 +240,7 @@ MENSAGEM_ENVIADO_WHATSAPP = (
 
 
 def _hash_codigo(user_id: int, codigo: str) -> str:
-    """O banco guarda só o hash. O id entra junto para dois usuários com o
-    mesmo código não gerarem o mesmo hash (a coluna é única)."""
+    """O banco guarda só o hash."""
     return hashlib.sha256(f"{user_id}:{codigo}".encode()).hexdigest()
 
 
@@ -293,11 +256,7 @@ def _codigo_ativo(user_id: int):
 
 @auth_bp.route("/auth/canais-recuperacao", methods=["GET"])
 def canais_recuperacao():
-    """Formas de receber o código que este servidor consegue usar agora.
-
-    A tela mostra só essas opções: ninguém escolhe SMS ou WhatsApp se eles
-    não estiverem configurados. (Não diz nada sobre nenhuma conta.)
-    """
+    """Formas de receber o código que este servidor consegue usar agora."""
     return jsonify({"email": True, "sms": sms_configurado(), "whatsapp": whatsapp_disponivel()}), 200
 
 
@@ -307,8 +266,6 @@ def forgot_password():
     email = str(data.get("email", "")).strip().lower()
     if not email_valido(email):
         return jsonify({"error": "Informe um e-mail válido, como nome@exemplo.com"}), 400
-    # Por onde a pessoa quer receber o código: e-mail (padrão) ou o WhatsApp
-    # cadastrado na conta.
     canal = str(data.get("canal") or "email").strip().lower()
     if canal not in ("email", "sms", "whatsapp"):
         return jsonify({"error": "Escolha receber o código por e-mail, SMS ou WhatsApp."}), 400
@@ -319,9 +276,6 @@ def forgot_password():
     }[canal]
 
     user = User.query.filter_by(email=email).first()
-    # A resposta é SEMPRE a mesma, exista a conta ou não: assim ninguém usa
-    # esta tela para descobrir quais e-mails têm conta no SETHO. Pelo mesmo
-    # motivo a tela não mostra o número (nem mascarado) do WhatsApp da conta.
     if not user:
         return jsonify({"message": mensagem}), 200
 
@@ -330,10 +284,9 @@ def forgot_password():
     if anterior and agora - anterior.created_at < CODIGO_INTERVALO:
         return jsonify({"message": mensagem}), 200
 
-    # Um código novo anula os anteriores.
     PasswordResetToken.query.filter_by(user_id=user.id, used_at=None).update({"used_at": agora})
 
-    codigo = f"{secrets.randbelow(1_000_000):06d}"  # secrets: aleatório seguro, não previsível
+    codigo = f"{secrets.randbelow(1_000_000):06d}"
     db.session.add(PasswordResetToken(
         user_id=user.id,
         token_hash=_hash_codigo(user.id, codigo),
@@ -380,20 +333,18 @@ def reset_password():
     if not token:
         return invalido
 
-    # compare_digest compara em tempo constante (não "vaza" quantos
-    # caracteres acertaram pelo tempo de resposta).
     if not hmac.compare_digest(token.token_hash, _hash_codigo(user.id, codigo)):
         token.attempts = (token.attempts or 0) + 1
         if token.attempts >= CODIGO_MAX_ERROS:
-            token.used_at = datetime.utcnow()  # erros demais: código anulado
+            token.used_at = datetime.utcnow()
         db.session.commit()
         return invalido
 
-    token.used_at = datetime.utcnow()  # cada código vale uma vez
+    token.used_at = datetime.utcnow()
     user.set_password(password)
-    user.token_version = (user.token_version or 0) + 1  # desconecta os outros aparelhos
+    user.token_version = (user.token_version or 0) + 1
     db.session.commit()
-    limite_login.limpar(email, request.remote_addr or "?")  # libera o login, se estava bloqueado
+    limite_login.limpar(email, request.remote_addr or "?")
     return jsonify({"message": "Senha alterada. Entre com a nova senha."}), 200
 
 
@@ -459,13 +410,8 @@ def remove_favorite(org_id):
 
 @auth_bp.route("/auth/cnpj-disponivel", methods=["POST"])
 def cnpj_disponivel():
-    """Etapa 1 do cadastro da ONG: o CNPJ é válido e ainda não foi usado?
-
-    Sem login (a conta ainda não existe). O CNPJ é um dado público de empresa,
-    então responder se ele já está no SETHO não expõe ninguém.
-    """
+    """Etapa 1 do cadastro da ONG: o CNPJ é válido e ainda não foi usado?"""
     numero = cnpj((request.get_json(silent=True) or {}).get("cnpj"))
     if Organization.query.filter_by(cnpj=numero).first():
         return jsonify({"error": "Este CNPJ já está cadastrado no SETHO."}), 409
     return jsonify({"cnpj": numero, "disponivel": True}), 200
-

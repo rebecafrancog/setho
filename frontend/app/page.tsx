@@ -97,16 +97,12 @@ export default function App() {
   const [db, setDb] = useState<SethoDatabase>(seed),
     [ready, setReady] = useState(false),
     [query, setQuery] = useState(""),
-    // Estado (UF) do filtro. "" = a pessoa ainda não escolheu: usa o estado
-    // dela (ver ufAtivo). "all" = Todo o Brasil.
     [uf, setUf] = useState(""),
     [city, setCity] = useState("all"),
     [district, setDistrict] = useState("all"),
     [cat, setCat] = useState("all"),
     [day, setDay] = useState(""),
     [amount, setAmount] = useState("50"),
-    // Texto digitado em "Outro valor" (ex.: "12,50"). Fica separado dos botões
-    // de valor: digitar 250 não "cai" no botão de R$ 25 no meio do caminho.
     [customAmount, setCustomAmount] = useState(""),
     [step, setStep] = useState(1),
     [draft, setDraft] = useState<Partial<OngSignup>>({}),
@@ -114,9 +110,7 @@ export default function App() {
     [noticeType, setNoticeType] = useState("all"),
     [remember, setRemember] = useState(true),
     [checkout, setCheckout] = useState<PendingDonation | null>(null),
-    // Qual conta de demonstração está entrando (mostra o carregamento no botão).
     [demoBusy, setDemoBusy] = useState<"" | "user" | "ong">(""),
-    // Primeiro acesso pelo Google: falta completar o cadastro (CPF/CNPJ, cidade...).
     [googleSignup, setGoogleSignup] = useState<GoogleSignup | null>(null),
     [completedDonation, setCompletedDonation] = useState<Donation | null>(
       null,
@@ -138,8 +132,6 @@ export default function App() {
       active = false;
     };
   }, []);
-  // Ao trocar de página, limpa os filtros. Feito durante a renderização (padrão
-  // recomendado pelo React) em vez de num useEffect, evitando uma renderização extra.
   const [filterRoute, setFilterRoute] = useState(route);
   if (filterRoute !== route) {
     setFilterRoute(route);
@@ -155,7 +147,6 @@ export default function App() {
     setDb(data);
     return data;
   };
-  // Executa uma ação de escrita, recarrega os dados e mostra o erro da API, se houver.
   const run = async (action: () => Promise<unknown>, success?: string) => {
     try {
       await action();
@@ -210,8 +201,6 @@ export default function App() {
     admin = user?.role === "ong",
     own = db.orgs.find((o) => o.id === user?.org),
     [page, id, arg] = route.split("/");
-  // Sem escolha no filtro, mostra as ONGs do estado de quem está logado,
-  // desde que exista alguma ONG lá (senão a lista viria vazia).
   const ufDaPessoa =
     user?.state && db.orgs.some((o) => o.state === user.state)
       ? user.state
@@ -257,13 +246,11 @@ export default function App() {
     }
     return true;
   };
-  // Depois do login/cadastro o token JWT já está salvo; refresh() busca /auth/me e os dados da conta.
   const finishLogin = async (account: Account) => {
     await refresh();
     sessionStorage.removeItem("setho-return");
     go(accountHome(account.role));
   };
-  // "Entrar com Google": entra direto ou, no primeiro acesso, vai completar o cadastro.
   const enterWithGoogle = async (credential: string) => {
     const result = await repository.loginGoogle(credential, remember);
     if ("account" in result) {
@@ -274,7 +261,6 @@ export default function App() {
     setGoogleSignup(result.signup);
     go("cadastro");
   };
-  // Exclusão de conta (LGPD): pela senha ou, em conta sem senha, pelo Google.
   const deleteMyAccount = async (password: string, googleCredential?: string) => {
     if (
       !window.confirm(
@@ -287,7 +273,6 @@ export default function App() {
     toast.success("Sua conta foi excluída. Obrigado por ter feito parte do SETHO.");
     go("");
   };
-  // Contas de demonstração criadas pelo backend/seed.py.
   const demo = async (role: "user" | "ong") => {
     if (demoBusy) return;
     setDemoBusy(role);
@@ -922,8 +907,6 @@ export default function App() {
     );
   } else if (page === "pix") {
     const paymentOrg = db.orgs.find((o) => o.id === checkout?.org);
-    // Com chave Pix cadastrada, a ONG recebe um Pix de verdade, direto na
-    // conta dela. Sem chave, continua o Pix de demonstração.
     const realPix =
       checkout && paymentOrg?.pixKey
         ? pixCopiaECola({
@@ -1007,7 +990,6 @@ export default function App() {
               const payment: Donation = {
                 ...checkout,
                 date: new Date().toLocaleDateString("pt-BR"),
-                // Mesmo critério do backend: Pix real espera a ONG confirmar.
                 status: realPix ? "pendente" : "confirmada",
               };
               const targetKind = db.projects.some(
@@ -1055,7 +1037,6 @@ export default function App() {
       count = v ? Number(v.slots) - Number(v.available_slots ?? v.slots) : 0,
       joined = mineReg.some((r) => r.opportunity === id),
       vo = db.orgs.find((o) => o.id === v?.org),
-      // A ONG dona da vaga vê "Encerrar/Reabrir vaga" no lugar da inscrição.
       dona = admin && !!own && v?.org === own.id,
       encerrada = v?.status === "Encerrado",
       whatsappOng = vo ? linkWhatsApp(vo.phone, "Olá! Vi a vaga \"" + (v?.title ?? "") + "\" no SETHO e gostaria de mais informações.") : null;
@@ -1452,7 +1433,6 @@ export default function App() {
         field("mainNeeds", "Principais necessidades", "textarea"),
         field("image", "Logo/foto", "file", true),
       ],
-      // Pelo Google, o e-mail é o da conta Google e não há senha.
       googleSignup
         ? [field("responsible", "Nome do responsável", "nome")]
         : [
@@ -1533,8 +1513,6 @@ export default function App() {
           busyText={step === 4 ? "Cadastrando sua ONG…" : "Continuar"}
           onSubmit={async (v) => {
             const next = { ...draft, ...v };
-            // Os dígitos do CNPJ o formulário já conferiu; aqui a API confere
-            // se ele ainda não está cadastrado, antes de ir para a etapa 2.
             if (step === 1) await repository.checkCnpj(next.cnpj ?? "");
             const pixError = step === 1 ? erroNaChavePix(next.pixKey ?? "") : "";
             if (pixError) throw Error(pixError);
@@ -1544,8 +1522,6 @@ export default function App() {
               window.scrollTo(0, 0);
               return;
             }
-            // Na etapa 4 todos os campos obrigatórios das 4 etapas já foram
-            // preenchidos (o formulário não deixa avançar sem eles).
             await repository.registerOng(
               next as OngSignup,
               remember,
@@ -1840,7 +1816,6 @@ export default function App() {
           [Sprout, "Meus voluntariados", "meus-voluntariados"],
           [Building2, "ONGs apoiadas", "apoiadas"],
         ];
-    // Quem ainda não tem o selo vê o convite; a equipe vê a área dela.
     if (!user!.supporter)
       rows.push([BadgeCheck, "Seja Apoiador SETHO", "apoiar"]);
     if (user!.isAdmin)
@@ -2054,8 +2029,6 @@ export default function App() {
     ].includes(page) &&
     !own
   ) {
-    // Conta de ONG cujo perfil da organização não carregou (ex.: o cadastro
-    // parou no meio). Sem isto, as telas abaixo quebrariam ao ler own.id.
     body = (
       <>
         {title(

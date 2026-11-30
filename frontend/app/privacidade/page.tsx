@@ -1,17 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-/**
- * Política de Privacidade do SETHO (/privacidade).
- *
- * Página própria (fora do app de telas com #/): abre direto, sem login e sem
- * depender da API. É o endereço informado à Meta e a outros serviços que
- * pedem uma política de privacidade.
- *
- * O texto descreve o que o SETHO faz de verdade com os dados. Se o sistema
- * mudar (novo dado guardado, novo serviço usado), atualize esta página e a
- * data de "Última atualização".
- */
+/** Política de Privacidade do SETHO (/privacidade). */
 
 /** E-mail do projeto para pedidos sobre dados pessoais (direitos da LGPD). */
 const EMAIL_CONTATO = "rebecafrancog@gmail.com";

@@ -1,18 +1,4 @@
-"""Selo "Apoiador SETHO": pedidos das pessoas e área da equipe.
-
-Pessoa logada (usuário ou ONG):
-  GET  /api/apoio/pedido          -> o último pedido de selo da conta (ou null)
-  POST /api/apoio/pedido          -> {email}: "já apoiei no Apoia.se com este e-mail"
-
-Equipe SETHO (contas com is_admin):
-  GET  /api/admin/pedidos?status=pendente   -> pedidos para conferir
-  PUT  /api/admin/pedidos/<id>              -> {status: "aprovado" | "recusado"}
-  GET  /api/admin/contas?busca=texto        -> contas por e-mail ou nome
-  PUT  /api/admin/contas/<id>/selo          -> {supporter: true | false}
-
-O SETHO não consulta o Apoia.se: quem confere o apoio é a equipe, no painel
-da campanha. Aprovar ou dar o selo avisa a pessoa por notificação.
-"""
+"""Selo "Apoiador SETHO": pedidos das pessoas e área da equipe."""
 
 import re
 from datetime import datetime
@@ -37,8 +23,6 @@ apoio_bp = Blueprint("apoio", __name__, url_prefix="/api")
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
-
-# ---------- pessoa logada ----------
 
 @apoio_bp.route("/apoio/pedido", methods=["GET"])
 @jwt_required()
@@ -69,8 +53,6 @@ def pedir_selo():
     db.session.commit()
     return jsonify(pedido.to_dict()), 201
 
-
-# ---------- equipe SETHO ----------
 
 def _dar_selo(user: User, dar: bool) -> None:
     user.supporter = dar
@@ -168,7 +150,6 @@ def mudar_selo(user_id):
         return jsonify({"error": "Informe supporter: true ou false"}), 400
     if dar != bool(user.supporter):
         _dar_selo(user, dar)
-        # Um pedido pendente desta conta fica resolvido junto.
         for pedido in SupporterRequest.query.filter_by(user_id=user.id, status=PEDIDO_PENDENTE):
             pedido.status = PEDIDO_APROVADO if dar else PEDIDO_RECUSADO
             pedido.reviewed_at = datetime.utcnow()

@@ -1,7 +1,4 @@
-"""Área da ONG: perfil e publicação de vagas.
-
-Tudo aqui exige JWT e role == 'ong'. O prefixo é /api/ong.
-"""
+"""Área da ONG: perfil e publicação de vagas."""
 
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
@@ -92,9 +89,6 @@ def update_ong_profile():
     for field in ["name", "city", "district", "category", "description", "mission", "history", "cover", "address"]:
         if field in data:
             setattr(org, field, data[field])
-    # O formulário de edição manda o CNPJ que já estava gravado. Só confere
-    # quando ele muda: ONGs antigas, com CNPJ fora da regra, continuam
-    # conseguindo editar os outros dados.
     if "cnpj" in data and so_numeros(data["cnpj"]) != so_numeros(org.cnpj):
         novo = cnpj(data["cnpj"])
         if Organization.query.filter(Organization.cnpj == novo, Organization.id != org.id).first():
@@ -154,9 +148,6 @@ def create_opportunity():
         requirements=data.get("requirements", ""),
     )
     db.session.add(opportunity)
-    # Avisa quem mora no mesmo estado da ONG: com ONGs do Brasil inteiro,
-    # avisar todo mundo de toda vaga viraria barulho. Contas antigas sem
-    # estado cadastrado continuam recebendo (não dá para saber onde moram).
     interessados = User.query.filter_by(role="user")
     if org.state:
         interessados = interessados.filter((User.state == org.state) | (User.state.is_(None)))
@@ -180,8 +171,6 @@ def update_opportunity(opp_id):
     for field in ["title", "description", "category", "time", "location", "requirements"]:
         if field in data:
             setattr(opportunity, field, data[field])
-    # "Encerrar vaga" / "Reabrir vaga" (US02, RN02). Vaga encerrada sai do
-    # mural e não aceita inscrições (ver routes/volunteer.py).
     if "status" in data:
         opportunity.status = status_vaga(data["status"])
     if "date" in data:

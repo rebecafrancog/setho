@@ -21,10 +21,7 @@ import {
   type EnderecoCep,
 } from "./utils/brasil";
 
-/**
- * Campos de documento: máscara enquanto digita e conferência dos dígitos
- * antes de enviar. O backend confere de novo (e também se já está em uso).
- */
+/** Campos de documento: máscara enquanto digita e conferência dos dígitos antes de enviar. */
 const DOCUMENTOS: Record<
   string,
   {
@@ -47,11 +44,7 @@ const DOCUMENTOS: Record<
     erro: "CNPJ inválido. Confira os 14 números.",
   },
 };
-/**
- * Senha nova (cadastro, troca e recuperação): as mesmas regras do backend
- * (validacao.senha_forte). A lista aparece embaixo do campo e vai marcando
- * cada regra cumprida enquanto a pessoa digita.
- */
+/** Senha nova (cadastro, troca e recuperação): as mesmas regras do backend (validacao.senha_forte). */
 const REGRAS_SENHA: { texto: string; ok: (s: string) => boolean }[] = [
   { texto: "Pelo menos 8 caracteres", ok: (s) => s.length >= 8 },
   { texto: "Uma letra", ok: (s) => /\p{L}/u.test(s) },
@@ -62,10 +55,7 @@ const REGRAS_SENHA: { texto: string; ok: (s: string) => boolean }[] = [
   },
 ];
 
-/**
- * Nome de pessoa (campo do tipo 'nome'): só letras, com acentos, espaços,
- * hífen, apóstrofo e ponto. Números são apagados enquanto a pessoa digita.
- */
+/** Nome de pessoa (campo do tipo 'nome'): só letras, com acentos, espaços, hífen, apóstrofo e ponto. */
 const NOME_PERMITIDO = /^[\p{L}\s'’.-]+$/u;
 const nomeValido = (v: string) =>
   NOME_PERMITIDO.test(v.trim()) && (v.match(/\p{L}/gu) ?? []).length >= 2;
@@ -78,11 +68,7 @@ export type ChoiceOption<T extends string = string> =
   | T
   | { value: T; label: string };
 
-/**
- * Um campo do formulário. "type" segue os tipos do <input> (text, email,
- * password, tel, number, date, time) mais os especiais: textarea, file
- * (imagem), cep e uf. Com "options", vira uma lista de escolha.
- */
+/** Um campo do formulário. */
 export type FormField = {
   key: string;
   label: string;
@@ -91,17 +77,13 @@ export type FormField = {
   options?: ChoiceOption[];
 };
 
-/**
- * Valores do formulário, por chave do campo. Os campos sempre são lidos e
- * enviados como texto (é o que o <input> devolve).
- */
+/** Valores do formulário, por chave do campo. */
 export type FormValues = Record<string, string>;
 
 const optionValue = <T extends string>(o: ChoiceOption<T>) =>
   typeof o === "string" ? o : o.value;
 const optionLabel = (o: ChoiceOption) => (typeof o === "string" ? o : o.label);
 
-// Lista dos 27 estados (campo do tipo 'uf'). Select nativo: funciona bem no celular.
 function UfSelect({
   name,
   value,
@@ -135,7 +117,6 @@ function UfSelect({
   );
 }
 
-// CEP (campo do tipo 'cep'): máscara 00000-000 e, com 8 números, busca o endereço no ViaCEP.
 function CepInput({
   name,
   value,
@@ -150,7 +131,6 @@ function CepInput({
   required: boolean;
 }) {
   const [status, setStatus] = useState("");
-  // Guarda o CEP da busca mais recente: respostas de buscas antigas são ignoradas.
   const latest = useRef("");
   return (
     <>
@@ -218,7 +198,6 @@ export function Choice<T extends string>({
       <span>{label}</span>
       <Select
         value={value || "all"}
-        // O Select só devolve valores das opções abaixo, que são do tipo T.
         onValueChange={(v) => onChange(v as T)}
       >
         <SelectTrigger className="select-control">
@@ -235,7 +214,6 @@ export function Choice<T extends string>({
     </label>
   );
 }
-// below(campo, valor, alterar): algo para mostrar embaixo de um campo (ex.: ajuda da IA).
 export function Form({
   fields,
   initial = {},
@@ -266,8 +244,6 @@ export function Form({
             f.options ? [[f.key, optionValue(f.options[0])]] : [],
           ),
         ),
-        // Os dados iniciais vêm de modelos (Account, Organization...) e podem
-        // ter números; os campos do formulário trabalham com o valor como texto.
         ...(initial as FormValues),
       };
       for (const f of fields) {
@@ -284,7 +260,6 @@ export function Form({
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [visible, setVisible] = useState<Record<string, boolean>>({});
-  // Formulário com "Confirmar senha" é de criação/troca de senha; sem ele, é login.
   const newPassword = fields.some((f) => f.key === "confirm");
   const change = (k: string, v: string) =>
     setValues((s) => ({ ...s, [k]: v }));
@@ -300,7 +275,6 @@ export function Form({
       className="form"
       onSubmit={async (e) => {
         e.preventDefault();
-        // Sem arquivos com "name" no formulário, o FormData só tem texto.
         const typed = Object.fromEntries(
           new FormData(e.currentTarget).entries(),
         ) as FormValues;

@@ -1,9 +1,4 @@
-"""Entrar com Google: login, ligação com conta existente, cadastro e exclusão.
-
-O Google é simulado: trocamos a verificação da assinatura por uma função
-que lê os dados de um dicionário. "credencial-<nome>" representa o token
-que o botão do Google entregaria ao site.
-"""
+"""Entrar com Google: login, ligação com conta existente, cadastro e exclusão."""
 
 import pytest
 
@@ -30,7 +25,6 @@ def google_simulado(monkeypatch):
         return dict(CONTAS[token])
 
     monkeypatch.setattr(google_login.id_token, "verify_oauth2_token", verificar)
-
 
 CADASTRO = {
     "name": "Nova Pessoa",
@@ -80,16 +74,14 @@ def test_cadastro_com_google_cria_conta_sem_senha_e_depois_entra(client):
     r = client.post("/auth/register", json={**CADASTRO, "google_credential": "credencial-nova"})
     assert r.status_code == 201, r.get_json()
     usuario = r.get_json()["user"]
-    assert usuario["email"] == "nova.pessoa@gmail.com"  # o e-mail é o do Google
+    assert usuario["email"] == "nova.pessoa@gmail.com"
     assert usuario["google"] is True and usuario["hasPassword"] is False
 
     conta = User.query.filter_by(email="nova.pessoa@gmail.com").first()
     assert conta.password_hash is None and conta.google_sub == "g-100"
 
-    # Sem senha, não entra pelo formulário de e-mail e senha...
     r = client.post("/auth/login", json={"email": "nova.pessoa@gmail.com", "password": ""})
     assert r.status_code == 401
-    # ...mas entra pelo Google.
     r = client.post("/auth/google", json={"credential": "credencial-nova"})
     assert r.status_code == 200 and "access_token" in r.get_json()
 
@@ -123,7 +115,6 @@ def test_conta_existente_com_mesmo_email_e_ligada_ao_google(client):
     assert r.get_json()["user"]["email"] == "usuario@setho.com"
     conta = User.query.filter_by(email="usuario@setho.com").first()
     assert conta.google_sub == "g-200"
-    # A senha antiga continua funcionando.
     auth(client, "usuario@setho.com")
 
 
@@ -149,13 +140,10 @@ def test_excluir_conta_google_confirma_com_google(client):
     r = client.post("/auth/register", json={**CADASTRO, "google_credential": "credencial-nova"})
     cabecalho = {"Authorization": "Bearer " + r.get_json()["access_token"]}
 
-    # Sem senha nem Google: pede para confirmar com o Google.
     r = client.delete("/auth/me", json={"password": ""}, headers=cabecalho)
     assert r.status_code == 403 and "Google" in r.get_json()["error"]
-    # Outra conta Google não serve.
     r = client.delete("/auth/me", json={"google_credential": "credencial-outra"}, headers=cabecalho)
     assert r.status_code == 403
-    # A mesma conta Google confirma.
     r = client.delete("/auth/me", json={"google_credential": "credencial-nova"}, headers=cabecalho)
     assert r.status_code == 200
     assert User.query.filter_by(email="nova.pessoa@gmail.com").first() is None

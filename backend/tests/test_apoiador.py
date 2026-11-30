@@ -46,7 +46,7 @@ def test_ninguem_se_da_o_selo_pela_api(client, ong_b):
 def test_comando_da_e_tira_o_selo_de_ong(app, client):
     cli = app.test_cli_runner()
 
-    r = cli.invoke(apoiador, ["PATAS@setho.com"])  # e-mail sem diferenciar maiúsculas
+    r = cli.invoke(apoiador, ["PATAS@setho.com"])
     assert r.exit_code == 0, r.output
     assert _orgs(client)["Patas Solidárias"]["supporter"] is True
 

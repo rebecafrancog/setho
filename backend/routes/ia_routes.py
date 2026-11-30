@@ -1,17 +1,4 @@
-"""Rotas do Assistente de Escrita com IA (somente contas de ONG).
-
-GET  /api/ong/ia/status    -> diz se a IA está configurada no servidor
-POST /api/ong/ia/escrever  -> {tarefa, texto, canal?, tom?}
-                              devolve {texto, alteracoes, dicas, modelo, uso}
-POST /api/ong/ia/cadastro  -> {tarefa, campo, texto, contexto?}  SEM login:
-                              ajuda a escrever os textos na tela "Cadastrar
-                              minha ONG", antes de a conta existir. Limitada
-                              por IP para ninguém gastar a cota da IA.
-POST /api/ong/ia/campo     -> {tarefa, campo, texto}  ONG logada: a mesma
-                              ajuda por campo, na tela "Editar minha ONG".
-                              O contexto (nome, causa, cidade) vem do banco.
-                              Limitada por ONG.
-"""
+"""Rotas do Assistente de Escrita com IA (somente contas de ONG)."""
 
 import time
 from threading import Lock
@@ -53,22 +40,15 @@ def escrever():
     except IAErro as erro:
         return jsonify({"error": erro.mensagem}), erro.status
 
-
-# ---------- Ajuda da IA no cadastro (sem login) ----------
-
-LIMITE_CADASTRO = 10        # pedidos por hora, por endereço IP (sem login)
-LIMITE_PERFIL = 30          # pedidos por hora, por ONG logada
-JANELA_CADASTRO = 60 * 60   # a janela dos dois limites: 1 hora
+LIMITE_CADASTRO = 10
+LIMITE_PERFIL = 30
+JANELA_CADASTRO = 60 * 60
 _pedidos: dict[str, list[float]] = {}
 _trava = Lock()
 
 
 def _pode_usar(chave: str, limite: int = LIMITE_CADASTRO) -> bool:
-    """Janela deslizante: conta só os pedidos da última hora desta chave.
-
-    A chave é "ip:<endereço>" no cadastro (sem login) e "org:<id>" para a
-    ONG logada, assim um limite não interfere no outro.
-    """
+    """Janela deslizante: conta só os pedidos da última hora desta chave."""
     agora = time.time()
     with _trava:
         recentes = [t for t in _pedidos.get(chave, []) if agora - t < JANELA_CADASTRO]
@@ -92,7 +72,6 @@ def ajudar_cadastro():
         pedido = validar_pedido_cadastro(request.get_json() or {})
     except IAErro as erro:
         return jsonify({"error": erro.mensagem}), erro.status
-    # Conta o uso só depois de validar: um pedido recusado não gasta a cota.
     if not _pode_usar("ip:" + (request.remote_addr or "?")):
         return jsonify({"error": "Você usou a ajuda da IA muitas vezes seguidas. Tente de novo mais tarde."}), 429
     try:
@@ -100,8 +79,6 @@ def ajudar_cadastro():
     except IAErro as erro:
         return jsonify({"error": erro.mensagem}), erro.status
 
-
-# ---------- Ajuda por campo na tela "Editar minha ONG" (com login) ----------
 
 @ia_bp.route("/campo", methods=["POST"])
 @jwt_required()
@@ -114,8 +91,6 @@ def ajudar_perfil():
 
     dados = request.get_json(silent=True)
     dados = dict(dados) if isinstance(dados, dict) else {}
-    # O contexto vem do banco, e não do navegador: a IA escreve com os dados
-    # reais da ONG (e ninguém consegue trocar o nome da ONG no pedido).
     dados["contexto"] = {"nome": org.name, "causa": org.category, "cidade": org.city, "estado": org.state}
     try:
         pedido = validar_pedido_cadastro(dados)

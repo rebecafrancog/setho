@@ -100,12 +100,8 @@ export function AppShell({user, admin, ready, route, notifications, children}: A
   </div>;
 }
 
-// Link do "Apoie o projeto" no rodapé: campanha da equipe no Apoia.se.
-// Pode ser trocado sem mexer no código com NEXT_PUBLIC_APOIO_URL=... no .env.local.
 export const SUPPORT_URL = process.env.NEXT_PUBLIC_APOIO_URL || 'https://apoia.se/setho';
 
-// O aviso de apoio NÃO aparece no fluxo de doação, para ninguém confundir
-// o apoio à plataforma com a doação para a ONG.
 function showSupport(route: string) {
   const page = route.split('/')[0];
   return !['doar', 'pix', 'sucesso', 'apoiar', 'admin'].includes(page);

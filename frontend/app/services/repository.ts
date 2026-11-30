@@ -12,11 +12,6 @@ import type {
 } from "../models/setho";
 import { api, clearToken, getToken, replaceToken, setToken, sid } from "./api";
 
-// ------------------------------------------------------------------
-// Formato dos dados como chegam do Flask: os ids vêm como número e
-// alguns campos podem vir null. Os map*() abaixo convertem para os
-// modelos da tela (ids em texto, campos vazios como undefined).
-// ------------------------------------------------------------------
 type ApiId = string | number;
 
 type ApiUser = {
@@ -78,10 +73,7 @@ type ApiNotification = {
 
 type AuthPayload = { access_token: string; user: ApiUser };
 
-/**
- * Primeiro acesso pelo Google: a conta ainda não existe no SETHO. A tela
- * "Complete seu cadastro" usa a mesma credencial para criar a conta.
- */
+/** Primeiro acesso pelo Google: a conta ainda não existe no SETHO. */
 export type GoogleSignup = { credential: string; name: string; email: string };
 
 type GooglePayload =
@@ -176,8 +168,6 @@ function mapOrg(org: ApiOrg): Organization {
 }
 
 function mapItem<T extends FundingItem | Opportunity>(item: ApiItem<T>): T {
-  // O TypeScript não consegue provar que "resto + id + org" volta a ser T
-  // quando T é genérico; os campos são exatamente os do modelo.
   return {
     ...item,
     id: sid(item.id),
@@ -228,18 +218,10 @@ const empty: SethoDatabase = {
   favorites: [],
 };
 
-/**
- * O repositório agora lê o banco via API. O save() antigo do localStorage
- * saiu de cena: cada ação (doar, cadastrar, etc.) chama o endpoint certo.
- */
+/** O repositório agora lê o banco via API. */
 export const repository = {
   async load(remember = true): Promise<SethoDatabase> {
-    // Cada ida à API leva cerca de meio segundo (o servidor fica nos EUA e o
-    // banco em São Paulo). Por isso as chamadas saem juntas, e não em fila:
-    // a conta (/auth/me) é buscada junto com o catálogo, e depois os dados
-    // da conta (notificações, doações, inscrições...) também em paralelo.
     const mePromise = getToken() ? api<ApiUser>("/auth/me") : null;
-    // Se o catálogo falhar antes, o erro da conta não fica "solto".
     mePromise?.catch(() => undefined);
     try {
       const [orgs, needs, projects, opportunities] = await Promise.all([
@@ -281,8 +263,6 @@ export const repository = {
             api<ApiOrg>("/api/ong/profile").catch(() => null),
             api<ApiDonation[]>("/api/ong/donations"),
             api<ApiRegistration[]>("/api/ong/registrations"),
-            // Todas as vagas da ONG, inclusive as encerradas (o mural público
-            // só traz as ativas): a ONG precisa delas para poder reabrir.
             api<ApiItem<Opportunity>[]>("/api/ong/opportunities").catch(() => []),
           ]);
           data.notifications = notices.map(mapNotice);
@@ -325,10 +305,7 @@ export const repository = {
     return mapUser(payload.user, remember);
   },
 
-  /**
-   * Entrar com Google. Devolve a conta (já logada) ou, no primeiro acesso,
-   * os dados para a tela "Complete seu cadastro".
-   */
+  /** Entrar com Google. */
   async loginGoogle(
     credential: string,
     remember = true,
@@ -387,8 +364,6 @@ export const repository = {
           ...(googleCredential
             ? { google_credential: googleCredential }
             : { email: values.email, password: values.password }),
-          // Conferido já no cadastro da conta: se o CNPJ estiver em uso, a
-          // conta nem é criada (não sobra conta de ONG pela metade).
           cnpj: values.cnpj,
           city: values.city,
           state: values.state,
@@ -453,9 +428,6 @@ export const repository = {
     });
   },
 
-  // ------------------------------------------------------------------
-  // Selo "Apoiador SETHO"
-  // ------------------------------------------------------------------
 
   /** O último pedido de selo desta conta (null se nunca pediu). */
   supporterRequest() {
@@ -502,11 +474,6 @@ export const repository = {
     clearToken();
   },
 
-  // ------------------------------------------------------------------
-  // Ações de escrita. Cada método chama UM endpoint do Flask.
-  // Depois de chamar, a tela executa load() de novo (refresh), assim o
-  // que aparece na tela é sempre o que está salvo no banco.
-  // ------------------------------------------------------------------
 
   /** Usuário: registra uma doação (Pix simulado) em POST /api/donations. */
   donate(donation: {
@@ -543,11 +510,7 @@ export const repository = {
   },
 
   /** Qualquer conta: altera nome, e-mail, cidade, foto ou preferência de notificações. */
-  /**
-   * Exclui a própria conta (LGPD). Pede a senha de novo, por segurança.
-   * Voluntário: conta apagada. ONG: sai do catálogo e os dados são
-   * anonimizados (ver backend/exclusao.py).
-   */
+  /** Exclui a própria conta (LGPD). */
   async deleteAccount(password: string, googleCredential?: string) {
     const payload = await api<{ message: string }>("/auth/me", {
       method: "DELETE",
@@ -555,7 +518,7 @@ export const repository = {
         googleCredential ? { google_credential: googleCredential } : { password },
       ),
     });
-    clearToken(); // o token antigo já não vale mais no servidor
+    clearToken(); 
     return payload;
   },
 
@@ -572,8 +535,6 @@ export const repository = {
     return api("/auth/me", { method: "PUT", body: JSON.stringify(values) });
   },
 
-  // Trocar a senha encerra as sessões nos outros aparelhos; o backend devolve
-  // um token novo para ESTE aparelho continuar logado.
   async changePassword(password: string) {
     const payload = await api<{ access_token: string }>("/auth/password", {
       method: "PUT",
@@ -583,7 +544,6 @@ export const repository = {
     return payload;
   },
 
-  // Recuperação de senha: 1) pede o código por e-mail; 2) código + senha nova.
   /** Formas de receber o código que o servidor consegue usar agora. */
   recoveryChannels() {
     return api<Record<RecoveryChannel, boolean>>("/auth/canais-recuperacao");
@@ -616,10 +576,7 @@ export const repository = {
     });
   },
 
-  /**
-   * ONG: cria (sem id) ou edita (com id) uma necessidade, projeto ou oportunidade.
-   * O tipo vira parte da URL: /api/ong/needs, /api/ong/projects, /api/ong/opportunities.
-   */
+  /** ONG: cria (sem id) ou edita (com id) uma necessidade, projeto ou oportunidade. */
   saveItem(
     type: "needs" | "projects" | "opportunities",
     values: Partial<FundingItem> | Partial<Opportunity>,
@@ -655,8 +612,7 @@ export const repository = {
     });
   },
 
-  /** ONG logada: a mesma ajuda por campo, na tela "Editar minha ONG".
-   *  O nome, a causa e a cidade da ONG a API pega do banco. */
+  /** ONG logada: a mesma ajuda por campo, na tela "Editar minha ONG". */
   aiProfileHelp(request: {
     tarefa: "melhorar" | "revisar";
     campo: string;

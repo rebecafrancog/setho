@@ -11,7 +11,7 @@ import sms_service
 from models import User, db
 from routes import auth_routes
 
-EMAIL = "usuario@setho.com"  # conta de demonstração, celular (83) 98888-0001
+EMAIL = "usuario@setho.com"
 CONFIGURACOES = (
     "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_SMS_FROM", "TWILIO_WHATSAPP_FROM",
     "TWILIO_CONTENT_SID", "WHATSAPP_TOKEN", "WHATSAPP_PHONE_ID", "WHATSAPP_TEMPLATE",
@@ -63,7 +63,7 @@ def test_codigo_vai_por_sms_e_troca_a_senha(client, envios):
 
 def test_telefone_fixo_recebe_por_email(client, app, envios):
     with app.app_context():
-        User.query.filter_by(email=EMAIL).first().phone = "8332221111"  # fixo: 10 números
+        User.query.filter_by(email=EMAIL).first().phone = "8332221111"
         db.session.commit()
     client.post("/auth/forgot", json={"email": EMAIL, "canal": "sms"})
     assert envios["sms"] == [] and envios["email"] == [EMAIL]
@@ -78,6 +78,8 @@ def test_mesma_resposta_exista_ou_nao_a_conta(client, envios):
 @pytest.mark.parametrize("telefone,e_celular", [
     ("83988880001", True), ("8332221111", False), ("", False), (None, False), ("83888880001", False),
 ])
+
+
 def test_so_celular_recebe_sms(telefone, e_celular):
     assert sms_service.celular(telefone) is e_celular
 
@@ -92,7 +94,6 @@ def test_sms_no_formato_da_twilio(monkeypatch, sms_configurado):
     campos = {k: v[0] for k, v in parse_qs(pedido.data.decode()).items()}
     assert campos["From"] == "+15005550006" and campos["To"] == "+5583988880001"
     assert "123456" in campos["Body"] and "15 min" in campos["Body"]
-    # Sem acentos e curto: cabe num SMS só (até 160 caracteres).
     assert campos["Body"].isascii() and len(campos["Body"]) <= 160
 
 
@@ -116,7 +117,6 @@ def test_tela_so_oferece_o_que_esta_configurado(client, monkeypatch):
     monkeypatch.setenv("TWILIO_AUTH_TOKEN", "segredo")
     monkeypatch.setenv("TWILIO_SMS_FROM", "+15005550006")
     assert client.get("/auth/canais-recuperacao").get_json()["sms"] is True
-    # WhatsApp pela Twilio só aparece com um modelo HX válido.
     monkeypatch.setenv("TWILIO_WHATSAPP_FROM", "+14155238886")
     monkeypatch.setenv("TWILIO_CONTENT_SID", "HX...")
     assert client.get("/auth/canais-recuperacao").get_json()["whatsapp"] is False

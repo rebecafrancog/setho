@@ -1,14 +1,6 @@
 "use client";
 
-/**
- * Botão "Entrar com Google" (Google Identity Services).
- *
- * O Google abre a janelinha de escolha da conta e devolve uma "credencial"
- * (token assinado pelo Google). Este componente só entrega essa credencial
- * para quem o usa; quem confere se ela é verdadeira é a API (/auth/google).
- *
- * Sem NEXT_PUBLIC_GOOGLE_CLIENT_ID o botão não aparece.
- */
+/** Botão "Entrar com Google" (Google Identity Services). */
 
 import { useEffect, useRef, useState } from "react";
 import { Spinner } from "@/components/ui/spinner";
@@ -51,7 +43,7 @@ function carregarGoogle(): Promise<GoogleId> {
       else falha(new Error("google"));
     };
     script.onerror = () => {
-      carregando = null; // deixa tentar de novo depois
+      carregando = null;
       falha(new Error("google"));
     };
     document.head.appendChild(script);
@@ -63,7 +55,7 @@ export function GoogleButton({
   onCredential,
   text = "signin_with",
 }: {
-  /** Recebe a credencial do Google. Se der erro, a mensagem aparece embaixo do botão. */
+  /** Recebe a credencial do Google. */
   onCredential: (credential: string) => Promise<void>;
   text?: TextoDoBotao;
 }) {
@@ -105,7 +97,6 @@ export function GoogleButton({
           shape: "pill",
           text,
           locale: "pt-BR",
-          // O Google aceita de 200 a 400 px.
           width: Math.max(200, Math.min(elemento.offsetWidth || 320, 400)),
         });
       })

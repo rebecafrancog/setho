@@ -1,11 +1,5 @@
 "use client";
-/**
- * Assistente de Escrita com IA (área da ONG).
- *
- * A tela só coleta o pedido e mostra o resultado. Quem conversa com o
- * modelo de IA é o backend (POST /api/ong/ia/escrever), porque a chave
- * da API não pode ficar exposta no navegador.
- */
+/** Assistente de Escrita com IA (área da ONG). */
 import {useEffect, useState} from 'react';
 import {Copy, Sparkles, Lightbulb, Check} from 'lucide-react';
 import {toast} from 'sonner';

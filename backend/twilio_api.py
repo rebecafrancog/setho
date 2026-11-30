@@ -1,11 +1,4 @@
-"""Conversa com a API de mensagens da Twilio (usada pelo SMS e pelo WhatsApp).
-
-    TWILIO_ACCOUNT_SID   identificador da conta (começa com "AC")
-    TWILIO_AUTH_TOKEN    senha da API (só no .env e no Render, nunca no GitHub)
-
-Uma mensagem é um formulário com From, To e o conteúdo (Body, ou ContentSid
-para modelos do WhatsApp), enviado com "Basic Auth" (SID e token juntos).
-"""
+"""Conversa com a API de mensagens da Twilio (usada pelo SMS e pelo WhatsApp)."""
 
 import base64
 import os
@@ -13,7 +6,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-TIMEOUT = 15  # segundos
+TIMEOUT = 15
 
 
 class FalhaTwilio(Exception):
@@ -50,7 +43,6 @@ def enviar_mensagem(campos: dict) -> None:
             if resposta.status >= 300:
                 raise FalhaTwilio(f"Twilio respondeu {resposta.status}")
     except urllib.error.HTTPError as erro:
-        # A Twilio explica o motivo (ex.: número não verificado na conta de teste).
         detalhe = erro.read()[:300].decode("utf-8", "replace")
         raise FalhaTwilio(f"Twilio recusou ({erro.code}): {detalhe}")
     except (urllib.error.URLError, OSError) as erro:

@@ -1,8 +1,4 @@
-"""Continuação da área da ONG: necessidades, projetos, inscritos e doações.
-
-Usa o mesmo Blueprint de ong.py. O app precisa importar este arquivo
-para essas rotas existirem.
-"""
+"""Continuação da área da ONG: necessidades, projetos, inscritos e doações."""
 
 from flask import jsonify, request
 from flask_jwt_extended import jwt_required
@@ -226,12 +222,7 @@ def list_received_donations():
 @ong_bp.route("/donations/<int:donation_id>", methods=["PUT"])
 @jwt_required()
 def review_donation(donation_id):
-    """A ONG confere o extrato do banco e diz se o Pix chegou.
-
-    "confirmada": o valor passa a contar na meta e quem doou é avisado.
-    "nao_recebida": nada soma; quem doou é avisado para falar com a ONG.
-    Só doações pendentes podem ser revisadas, e uma única vez.
-    """
+    """A ONG confere o extrato do banco e diz se o Pix chegou."""
     org, error = _own_org()
     if error:
         return error

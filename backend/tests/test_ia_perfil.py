@@ -43,7 +43,6 @@ def test_ong_recebe_a_sugestao(client, gemini, ong_a):
 
 
 def test_contexto_vem_do_banco_e_nao_do_navegador(client, gemini, ong_a):
-    # Mesmo que o pedido traga outro nome, a IA recebe os dados reais da ONG.
     client.post(ROTA, headers=ong_a, json={**PEDIDO, "contexto": {"nome": "ONG Falsa", "cidade": "Lugar Nenhum"}})
     prompt = gemini[-1]
     assert "Instituto Raízes do Amanhã" in prompt and "João Pessoa - PB" in prompt
@@ -52,10 +51,12 @@ def test_contexto_vem_do_banco_e_nao_do_navegador(client, gemini, ong_a):
 
 
 @pytest.mark.parametrize("mudanca", [
-    {"tarefa": "divulgar"},   # tarefa que não existe nesta ajuda
-    {"campo": "cnpj"},        # campo sem ajuda da IA
-    {"texto": "curto"},       # menos de 10 caracteres
+    {"tarefa": "divulgar"},
+    {"campo": "cnpj"},
+    {"texto": "curto"},
 ])
+
+
 def test_pedidos_invalidos_sao_recusados(client, gemini, ong_a, mudanca):
     assert client.post(ROTA, headers=ong_a, json={**PEDIDO, **mudanca}).status_code == 400
     assert gemini == []
@@ -65,7 +66,6 @@ def test_limite_por_ong(client, gemini, ong_a, ong_b):
     codigos = [client.post(ROTA, headers=ong_a, json=PEDIDO).status_code for _ in range(LIMITE_PERFIL + 1)]
     assert codigos[:LIMITE_PERFIL] == [200] * LIMITE_PERFIL
     assert codigos[LIMITE_PERFIL] == 429
-    # O limite é de cada ONG: a outra ONG continua usando normalmente.
     assert client.post(ROTA, headers=ong_b, json=PEDIDO).status_code == 200
 
 

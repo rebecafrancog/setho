@@ -34,6 +34,8 @@ def test_senhas_fortes(senha):
     ("Senha@@@", "um número"),
     ("Ab1!", "8 caracteres"),
 ])
+
+
 def test_senhas_fracas_explicam_o_que_falta(senha, falta):
     with pytest.raises(DadoInvalido) as erro:
         senha_forte(senha)
@@ -70,5 +72,4 @@ def test_trocar_senha_exige_senha_forte(client, usuario):
 
 
 def test_conta_antiga_com_senha_simples_continua_entrando(client):
-    # As contas de demonstração usam 123456: o login não muda.
     auth(client, "usuario@setho.com", "123456")

@@ -46,14 +46,16 @@ def test_revisar_mantem_o_formato_original(client, gemini):
 
 
 @pytest.mark.parametrize("mudanca", [
-    {"tarefa": "divulgar"},             # tarefa que não existe no cadastro
-    {"campo": "cnpj"},                  # campo sem ajuda da IA
-    {"texto": "curto"},                 # menos de 10 caracteres
-    {"texto": "a" * 1501},              # acima do limite
+    {"tarefa": "divulgar"},
+    {"campo": "cnpj"},
+    {"texto": "curto"},
+    {"texto": "a" * 1501},
 ])
+
+
 def test_pedidos_invalidos_sao_recusados(client, gemini, mudanca):
     assert client.post(ROTA, json={**PEDIDO, **mudanca}).status_code == 400
-    assert gemini == []  # nada foi enviado para a IA
+    assert gemini == []
 
 
 def test_limite_de_10_pedidos_por_hora(client, gemini):
@@ -70,7 +72,6 @@ def test_pedido_invalido_nao_gasta_a_cota(client, gemini):
 
 
 def test_sem_chave_da_ia_responde_503(client):
-    # Nos testes GEMINI_API_KEY está vazia: a rota avisa que a IA não está configurada.
     r = client.post(ROTA, json=PEDIDO)
     assert r.status_code == 503
     assert "GEMINI_API_KEY" in r.get_json()["error"]

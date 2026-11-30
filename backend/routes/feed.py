@@ -1,8 +1,4 @@
-"""Catálogo público: qualquer pessoa pode listar ONGs, vagas e necessidades.
-
-Filtros vêm na query string, por exemplo:
-GET /api/orgs?city=João Pessoa&category=Educação
-"""
+"""Catálogo público: qualquer pessoa pode listar ONGs, vagas e necessidades."""
 
 from flask import Blueprint, jsonify, request
 from sqlalchemy.orm import selectinload
@@ -19,7 +15,6 @@ def get_organizations():
     district = request.args.get("district")
     search = request.args.get("q")
 
-    # ONGs que excluíram a conta saem do catálogo.
     query = Organization.query.filter(Organization.deactivated_at.is_(None))
     if category:
         query = query.filter_by(category=category)
@@ -34,10 +29,6 @@ def get_organizations():
         )
 
     orgs = query.all()
-    # O selo "Apoiador" vem da conta dona de cada ONG. Carregar todas essas
-    # contas numa consulta só evita uma ida ao banco por ONG no to_dict().
-    # A lista precisa ficar guardada numa variável: a sessão do SQLAlchemy só
-    # reaproveita objetos que ainda estão em uso.
     donas = User.query.filter(User.id.in_({org.user_id for org in orgs})).all() if orgs else []
     resposta = [org.to_dict() for org in orgs]
     del donas
@@ -60,8 +51,6 @@ def get_opportunities():
     org_id = request.args.get("org_id", type=int)
     day = request.args.get("date")
 
-    # selectinload: busca as inscrições de todas as vagas numa consulta só
-    # (o to_dict() conta as inscrições para calcular as vagas livres).
     query = Opportunity.query.options(selectinload(Opportunity.registrations)).filter_by(status="Ativo")
     if category:
         query = query.filter_by(category=category)

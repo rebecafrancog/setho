@@ -4,7 +4,6 @@ import pytest
 
 from documentos import novo_cnpj, novo_cpf
 
-
 NOVO = {"name": "Nova", "email": "nova@setho.com", "password": "Senha@123", "city": "Recife",
         "state": "pe", "cep": "50030-000", "phone": "(81) 98888-0000", "role": "user",
         "cpf": novo_cpf()}
@@ -26,6 +25,8 @@ def test_cadastro_exige_estado_cep_e_whatsapp(client, campo):
 @pytest.mark.parametrize("campo,valor", [
     ("state", "XX"), ("cep", "123"), ("phone", "9999-0000"), ("phone", "(01) 99999-0000"),
 ])
+
+
 def test_cadastro_recusa_valores_invalidos(client, campo, valor):
     r = client.post("/auth/register", json={**NOVO, campo: valor})
     assert r.status_code == 400
@@ -72,9 +73,7 @@ def test_whatsapp_do_voluntario_so_aparece_para_a_ong_da_vaga(client, usuario, o
     client.post(f"/api/opportunities/{ids['opp_a']['id']}/register", headers=usuario)
     inscritos_a = client.get("/api/ong/registrations", headers=ong_a).get_json()
     assert inscritos_a and inscritos_a[0]["phone"] == "83988880001"
-    # A ONG B não vê inscrições (nem telefones) das vagas da ONG A.
     assert client.get("/api/ong/registrations", headers=ong_b).get_json() == []
-    # E o telefone de usuários não aparece em nenhuma listagem pública.
     publico = str([client.get(r).get_json() for r in ("/api/orgs", "/api/opportunities", "/api/needs")])
     assert "83988880001" not in publico
 

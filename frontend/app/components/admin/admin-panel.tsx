@@ -1,13 +1,5 @@
 "use client";
-/**
- * Área da equipe SETHO (#/admin): só para contas com isAdmin.
- *
- * 1. Pedidos de selo: a equipe confere no painel da campanha do Apoia.se se
- *    o e-mail informado aparece entre os apoiadores e aprova ou recusa.
- * 2. Busca de contas: dá ou tira o selo de qualquer conta (usuário ou ONG),
- *    sem precisar do comando no terminal.
- * A API confere de novo se a conta é da equipe (o botão escondido não basta).
- */
+/** Área da equipe SETHO (#/admin): só para contas com isAdmin. */
 import { useCallback, useEffect, useState } from "react";
 import { BadgeCheck, Check, Search, X } from "lucide-react";
 import { toast } from "sonner";
@@ -37,7 +29,6 @@ export function AdminPanel() {
     }
   }, []);
 
-  // Primeira carga: o resultado só é usado se a tela ainda estiver aberta.
   useEffect(() => {
     let ativo = true;
     repository

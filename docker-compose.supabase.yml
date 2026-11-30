@@ -1,18 +1,7 @@
-# Complemento do docker-compose.yml para usar o banco REAL do Supabase.
-#
-#   docker compose -f docker-compose.yml -f docker-compose.supabase.yml up --build
-#
-# O Docker junta os dois arquivos: o que está aqui substitui o do principal.
-# Precisa do backend/.env preenchido (DATABASE_URL, JWT_SECRET_KEY...) e de uma
-# rede que libere a porta do Supabase.
-
 services:
   backend:
     env_file:
       - path: ./backend/.env
         required: true
-    # Lista vazia de propósito: anula as variáveis do modo demonstração, e
-    # DATABASE_URL e JWT_SECRET_KEY passam a vir do backend/.env.
     environment: !reset {}
-    # Sem volume: os dados ficam no Supabase.
     volumes: !reset []

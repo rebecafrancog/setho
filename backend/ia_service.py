@@ -1,25 +1,4 @@
-"""Assistente de Escrita com IA do SETHO.
-
-PROBLEMA: ONGs pequenas não têm equipe de comunicação nem dinheiro para
-marketing. Textos com erros ou pouco atrativos reduzem doações e voluntários.
-
-SOLUÇÃO: um LLM (Gemini, do Google) que, a partir de poucas informações,
-  - "divulgar":  cria um post para Instagram, WhatsApp ou site;
-  - "revisar":   corrige ortografia/gramática e explica cada correção;
-  - "melhorar":  reescreve uma descrição para ficar clara e convincente.
-
-COMO FUNCIONA (técnica: engenharia de prompt + saída estruturada):
-  1. O prompt de sistema define o papel da IA e regras (não inventar dados).
-  2. Os dados REAIS da ONG (nome, cidade, causa, missão) vão como contexto,
-     para o texto ficar personalizado e verdadeiro.
-  3. Pedimos a resposta num formato JSON fixo (json_schema). Assim o
-     front-end sempre recebe {texto, alteracoes, dicas} e não precisa
-     "adivinhar" onde está cada parte da resposta.
-
-A chave fica em backend/.env (GEMINI_API_KEY) e nunca vai para o navegador.
-Este é o ÚNICO arquivo que conhece o provedor de IA: trocar de provedor
-não muda a rota nem a tela, só este serviço.
-"""
+"""Assistente de Escrita com IA do SETHO."""
 
 import json
 import logging
@@ -28,10 +7,8 @@ import os
 from google import genai
 from google.genai import errors, types
 
-# gemini-3.5-flash-lite: estável, tem plano gratuito e é o recomendado pelo
-# Google para projetos novos (nov/2026). Pode ser trocado pelo .env.
 MODELO = os.getenv("SETHO_IA_MODEL", "gemini-3.5-flash-lite")
-LIMITE_TEXTO = 4000  # caracteres; evita abuso e custo alto
+LIMITE_TEXTO = 4000
 
 TAREFAS = {
     "divulgar": "Crie um texto de divulgação a partir das informações abaixo.",
@@ -70,7 +47,6 @@ crianças ou pessoas vulneráveis.
 - Em "dicas", dê de 1 a 3 sugestões curtas e práticas para a divulgação dar \
 mais resultado."""
 
-# Formato obrigatório da resposta (structured output).
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -139,7 +115,7 @@ def montar_prompt(pedido: dict, org) -> str:
         TAREFAS[pedido["tarefa"]],
         f"Tom desejado: {pedido['tom']}.",
     ]
-    if pedido["tarefa"] != "revisar":  # na revisão o formato original é mantido
+    if pedido["tarefa"] != "revisar":
         partes.append(CANAIS[pedido["canal"]])
     partes.append(f"<dados_da_ong>\n{contexto}\n</dados_da_ong>")
     partes.append(f"<texto_da_ong>\n{pedido['texto']}\n</texto_da_ong>")
@@ -149,11 +125,6 @@ def montar_prompt(pedido: dict, org) -> str:
 def gerar_texto(pedido: dict, org) -> dict:
     """Assistente da área da ONG (dados da ONG vêm do banco)."""
     return _executar(montar_prompt(pedido, org))
-
-
-# ---------- Ajuda na escrita durante o CADASTRO da ONG ----------
-# Na tela "Cadastrar minha ONG" a conta ainda não existe: não há dados no
-# banco. O contexto vem do que a pessoa já preencheu nas etapas anteriores.
 
 CAMPOS_CADASTRO = {
     "history": "Campo 'História' do perfil da ONG: 1 ou 2 parágrafos curtos contando como e por que a ONG começou e o que já faz.",
@@ -187,7 +158,6 @@ def validar_pedido_cadastro(dados: dict) -> dict:
     if len(texto) > LIMITE_TEXTO_CADASTRO:
         raise IAErro(f"O texto pode ter no máximo {LIMITE_TEXTO_CADASTRO} caracteres.", 400)
     bruto = dados.get("contexto") if isinstance(dados.get("contexto"), dict) else {}
-    # Só os campos esperados, cortados: evita mandar textos enormes para a IA.
     contexto = {k: str(bruto.get(k) or "").strip()[:150] for k in ("nome", "causa", "cidade", "estado")}
     return {"tarefa": tarefa, "campo": campo, "texto": texto, "contexto": contexto}
 
@@ -202,7 +172,7 @@ def montar_prompt_cadastro(pedido: dict) -> str:
     )
     tarefa = pedido["tarefa"]
     partes = [TAREFAS_CADASTRO[tarefa], "Tom desejado: acolhedor."]
-    if tarefa == "melhorar":  # na revisão o formato original é mantido
+    if tarefa == "melhorar":
         partes.append(CAMPOS_CADASTRO[pedido["campo"]])
     partes.append(f"<dados_da_ong>\n{contexto}\n</dados_da_ong>")
     partes.append(f"<texto_da_ong>\n{pedido['texto']}\n</texto_da_ong>")
@@ -221,8 +191,6 @@ def _executar(prompt: str) -> dict:
             503,
         )
 
-    # Guardar o cliente numa variável: se ele for descartado durante a chamada,
-    # o SDK fecha a conexão no meio da requisição.
     cliente = criar_cliente()
     try:
         resposta = cliente.models.generate_content(
@@ -231,26 +199,22 @@ def _executar(prompt: str) -> dict:
             config=types.GenerateContentConfig(
                 system_instruction=SISTEMA,
                 max_output_tokens=4096,
-                # Saída estruturada: o Gemini é obrigado a seguir o SCHEMA.
                 response_mime_type="application/json",
                 response_json_schema=SCHEMA,
             ),
         )
-    except errors.ClientError as erro:  # erros 4xx: problema no nosso pedido/conta
+    except errors.ClientError as erro:
         if erro.code == 429:
             raise IAErro("Limite de uso da IA atingido. Aguarde um minuto e tente de novo.", 429)
         if erro.code in (401, 403) or (erro.code == 400 and "API key" in str(erro.message)):
             raise IAErro("A chave da IA (GEMINI_API_KEY) é inválida.", 503)
         raise IAErro(f"O serviço de IA recusou o pedido ({erro.code}).", 502)
-    except errors.ServerError as erro:  # erros 5xx: instabilidade do Google
+    except errors.ServerError as erro:
         raise IAErro(f"O serviço de IA está instável ({erro.code}). Tente novamente.", 502)
-    except Exception:  # sem internet, timeout etc.
-        # Mensagem amigável para a pessoa, causa real no terminal do Flask.
+    except Exception:
         logging.getLogger(__name__).exception("Falha ao chamar o Gemini")
         raise IAErro("Não foi possível conectar ao serviço de IA. Verifique a internet.", 502)
 
-    # O Gemini pode bloquear o pedido (prompt_feedback) ou parar a resposta
-    # no meio (finish_reason). Tratamos os dois antes de ler o texto.
     if resposta.prompt_feedback and resposta.prompt_feedback.block_reason:
         raise IAErro("A IA não pôde atender este pedido. Reformule o texto e tente novamente.", 422)
     motivo = resposta.candidates[0].finish_reason if resposta.candidates else None

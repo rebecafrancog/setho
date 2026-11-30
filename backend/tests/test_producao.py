@@ -40,5 +40,5 @@ def test_atras_do_proxy_cada_pessoa_tem_o_proprio_limite(atras_do_proxy):
                                    headers={"X-Forwarded-For": ip}).status_code
 
     assert [pedir("200.1.1.1") for _ in range(10)] == [200] * 10
-    assert pedir("200.1.1.1") == 429        # a pessoa A chegou ao limite...
-    assert pedir("200.2.2.2") == 200        # ...e a pessoa B continua podendo usar
+    assert pedir("200.1.1.1") == 429
+    assert pedir("200.2.2.2") == 200

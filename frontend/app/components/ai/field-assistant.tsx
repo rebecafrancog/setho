@@ -1,18 +1,5 @@
 "use client";
-/**
- * Ajuda da IA embaixo de um campo de texto da ONG (História, Descrição,
- * Missão, Principais necessidades).
- *
- * Serve a duas telas:
- * - "Cadastrar minha ONG": a conta ainda não existe, então a tela manda o
- *   `contexto` (nome, causa, cidade) que a pessoa já preencheu;
- * - "Editar minha ONG": sem `contexto`; a ONG está logada e a API usa os
- *   dados dela que estão no banco.
- *
- * "Melhorar com IA" reescreve no formato do campo (ex.: missão = uma frase);
- * "Corrigir erros" só arruma ortografia e gramática. A sugestão aparece
- * abaixo do campo e só substitui o texto se a pessoa clicar em "Usar".
- */
+/** Ajuda da IA embaixo de um campo de texto da ONG (História, Descrição, Missão, Principais necessidades). */
 import {useState} from 'react';
 import {Check, Sparkles, SpellCheck, X} from 'lucide-react';
 import {repository, type AiResult} from '../../services/repository';

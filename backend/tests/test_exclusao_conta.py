@@ -15,8 +15,6 @@ def _login(client, email):
     return client.post("/auth/login", json={"email": email, "password": SENHA}).status_code
 
 
-# ---------- regras gerais ----------
-
 def test_exige_login(client):
     assert client.delete("/auth/me", json={"password": SENHA}).status_code == 401
 
@@ -26,8 +24,6 @@ def test_senha_errada_nao_exclui_nada(client, app, usuario):
     assert _excluir(client, usuario, "").status_code == 403
     assert _login(client, "usuario@setho.com") == 200
 
-
-# ---------- conta de voluntário / doador ----------
 
 def test_voluntario_e_apagado_mas_a_doacao_continua_sem_nome(client, app, usuario, ids):
     client.post("/api/donations", headers=usuario, json={"org_id": ids["org_a"], "amount": 50})
@@ -39,13 +35,11 @@ def test_voluntario_e_apagado_mas_a_doacao_continua_sem_nome(client, app, usuari
     r = _excluir(client, usuario)
     assert r.status_code == 200
 
-    # A conta sumiu: não entra mais, e o token antigo deixou de valer.
     assert _login(client, "usuario@setho.com") == 401
     assert client.get("/auth/me", headers=usuario).status_code == 401
     with app.app_context():
         assert User.query.filter_by(email="usuario@setho.com").first() is None
         assert Registration.query.filter_by(user_id=user_id).count() == 0
-        # A doação continua (a ONG não perde o valor), mas sem identificar ninguém.
         doacao = Donation.query.filter_by(org_id=ids["org_a"]).order_by(Donation.id.desc()).first()
         assert doacao.user_id is None and float(doacao.amount) == 50
 
@@ -66,21 +60,16 @@ def test_ong_continua_vendo_a_doacao_como_conta_excluida(client, usuario, ong_a,
     assert recebidas[0]["donorName"] == "Conta excluída"
 
 
-# ---------- conta de ONG ----------
-
 def test_ong_sai_do_catalogo_e_os_dados_de_contato_somem(client, app, usuario, ong_b, ids):
     client.post("/api/donations", headers=usuario, json={"org_id": ids["org_b"], "amount": 20})
     assert _excluir(client, ong_b).status_code == 200
 
-    # Saiu do catálogo, junto com vagas e necessidades.
     assert ids["org_b"] not in [o["id"] for o in client.get("/api/orgs").get_json()]
     assert client.get(f"/api/orgs/{ids['org_b']}").status_code == 404
     assert all(n["org"] != ids["org_b"] for n in client.get("/api/needs").get_json())
     assert all(o["org"] != ids["org_b"] for o in client.get("/api/opportunities").get_json())
-    # Ninguém mais doa nem favorita.
     assert client.post("/api/donations", headers=usuario, json={"org_id": ids["org_b"], "amount": 5}).status_code == 404
     assert client.post(f"/api/me/favorites/{ids['org_b']}", headers=usuario).status_code == 404
-    # Quem doou continua vendo a própria doação no histórico.
     assert any(d["org"] == ids["org_b"] for d in client.get("/api/donations/me", headers=usuario).get_json())
 
     with app.app_context():
@@ -98,7 +87,6 @@ def test_ong_excluida_nao_entra_mais_e_libera_email_e_cnpj(client, app, ong_b, i
     _excluir(client, ong_b)
     assert _login(client, "patas@setho.com") == 401
     assert client.get("/auth/me", headers=ong_b).status_code == 401
-    # O CNPJ pode ser usado num novo cadastro.
     assert client.post("/auth/cnpj-disponivel", json={"cnpj": cnpj}).status_code == 200
 
 

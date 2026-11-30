@@ -1,12 +1,4 @@
-"""Verifica se o banco configurado em DATABASE_URL está pronto (somente leitura).
-
-Uso (na pasta backend, com o venv ativado):
-    python verificar_banco.py
-
-Confere: conexão, versão da migração aplicada, tabelas esperadas, RLS ativo
-em todas elas (proteção da Data API do Supabase) e quantidade de registros.
-Não altera nenhum dado.
-"""
+"""Verifica se o banco configurado em DATABASE_URL está pronto (somente leitura)."""
 
 import sys
 
@@ -56,7 +48,6 @@ def main() -> int:
 
     print("\nBanco pronto." if ok else "\nBanco com pendências (veja [ERRO] acima).")
     return 0 if ok else 1
-
 
 if __name__ == "__main__":
     sys.exit(main())

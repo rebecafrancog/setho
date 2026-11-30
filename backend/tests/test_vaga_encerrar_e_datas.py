@@ -19,8 +19,6 @@ def _no_mural(client, vaga_id):
     return vaga_id in [o["id"] for o in client.get("/api/opportunities").get_json()]
 
 
-# ---------- data de término (RN03) ----------
-
 def test_vaga_guarda_inicio_e_termino(client, ong_a):
     r = _criar(client, ong_a)
     assert r.status_code == 201
@@ -54,8 +52,6 @@ def test_vaga_antiga_sem_termino_mostra_a_data_de_inicio(client, app, ids):
     assert publica["endDate"] == publica["date"]
 
 
-# ---------- encerrar e reabrir (US02, RN02) ----------
-
 def test_ong_encerra_a_vaga_e_ela_nao_aceita_mais_inscricoes(client, ong_a, usuario):
     vaga_id = _criar(client, ong_a).get_json()["opportunity"]["id"]
     assert _no_mural(client, vaga_id)
@@ -65,7 +61,6 @@ def test_ong_encerra_a_vaga_e_ela_nao_aceita_mais_inscricoes(client, ong_a, usua
     assert not _no_mural(client, vaga_id)
     r = client.post(f"/api/opportunities/{vaga_id}/register", headers=usuario)
     assert r.status_code == 400
-    # A ONG continua vendo a vaga encerrada na lista dela, para poder reabrir.
     minhas = client.get("/api/ong/opportunities", headers=ong_a).get_json()
     assert any(v["id"] == vaga_id and v["status"] == "Encerrado" for v in minhas)
 

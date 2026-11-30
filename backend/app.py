@@ -25,25 +25,17 @@ from routes.apoio_routes import apoio_bp
 
 app = Flask(__name__)
 if confiar_no_proxy():
-    # Atrás do proxy do Render, request.remote_addr seria sempre o IP do
-    # proxy. ProxyFix lê o IP real no X-Forwarded-For: assim os limites por IP
-    # (login e IA no cadastro) valem para cada pessoa, não para todos juntos.
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 app.config["SQLALCHEMY_DATABASE_URI"] = database_uri()
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = engine_options(app.config["SQLALCHEMY_DATABASE_URI"])
 app.config["JWT_SECRET_KEY"] = JWT_SECRET_KEY
 app.config["JWT_ACCESS_TOKEN_EXPIRES"] = timedelta(days=7)
-# Tamanho máximo de cada pedido. O maior pedido legítimo é "Editar ONG" com
-# logo e capa de 2 MB cada (~5,4 MB em base64). Acima disso o Flask recusa
-# antes de ler o corpo, sem gastar memória (erro 413).
 app.config["MAX_CONTENT_LENGTH"] = 6 * 1024 * 1024
 
 db.init_app(app)
-# Criar/atualizar as tabelas: flask --app app db upgrade
 migrate = Migrate(app, db)
 jwt = JWTManager(app)
-# Tokens emitidos antes de uma troca de senha deixam de valer.
 jwt.token_in_blocklist_loader(token_revogado)
 
 
@@ -51,7 +43,6 @@ jwt.token_in_blocklist_loader(token_revogado)
 def sessao_encerrada(_jwt_header, _jwt_payload):
     return jsonify({"error": "Sua sessão foi encerrada. Entre novamente."}), 401
 
-# CORS: em produção só o site do frontend pode chamar a API (CORS_ORIGINS).
 CORS(app, origins=origens_cors())
 
 app.register_blueprint(auth_bp)
@@ -66,15 +57,12 @@ app.register_blueprint(apoio_bp)
 
 @app.errorhandler(413)
 def pedido_grande_demais(_erro):
-    """Resposta em JSON (o padrão do Flask é uma página HTML) para o
-    frontend conseguir mostrar a mensagem."""
+    """Resposta em JSON (o padrão do Flask é uma página HTML) para o frontend conseguir mostrar a mensagem."""
     return jsonify({"error": "Os dados enviados são grandes demais. Use imagens de até 2 MB."}), 413
 
 
 @app.errorhandler(DadoInvalido)
 def dado_invalido(erro):
-    """Uma regra de validacao.py recusou um valor: responde 400 com a mensagem
-    e desfaz qualquer alteração que a rota tenha feito pela metade."""
     db.session.rollback()
     return jsonify({"error": str(erro)}), 400
 
@@ -93,12 +81,7 @@ def health():
 @click.argument("email")
 @click.option("--remover", is_flag=True, help="Tira o selo em vez de dar.")
 def apoiador(email, remover):
-    """Dá (ou tira, com --remover) o selo "Apoiador SETHO" de uma conta.
-
-    Vale para usuários (voluntários/doadores) e ONGs. Use o e-mail de login:
-        flask --app app apoiador usuario@setho.com
-        flask --app app apoiador ong@setho.com --remover
-    """
+    """Dá (ou tira, com --remover) o selo "Apoiador SETHO" de uma conta."""
     user = User.query.filter(db.func.lower(User.email) == email.strip().lower()).first()
     if not user:
         raise click.ClickException(f"Nenhuma conta com o e-mail {email}.")
@@ -116,13 +99,7 @@ def apoiador(email, remover):
 @click.argument("email")
 @click.option("--remover", is_flag=True, help="Tira a conta da equipe SETHO.")
 def admin(email, remover):
-    """Coloca (ou tira, com --remover) uma conta na equipe SETHO.
-
-    Quem é da equipe vê a "Área da equipe SETHO" no Perfil, onde aprova os
-    pedidos de selo e dá ou tira o selo de qualquer conta. Use uma vez, para
-    o primeiro administrador:
-        flask --app app admin seu.email@exemplo.com
-    """
+    """Coloca (ou tira, com --remover) uma conta na equipe SETHO."""
     user = User.query.filter(db.func.lower(User.email) == email.strip().lower()).first()
     if not user:
         raise click.ClickException(f"Nenhuma conta com o e-mail {email}.")
@@ -131,13 +108,6 @@ def admin(email, remover):
     estado = "saiu da" if remover else "agora faz parte da"
     click.echo(f"A conta {user.email} ({user.name}) {estado} equipe SETHO.")
 
-
 if __name__ == "__main__":
-    # Segurança:
-    # - host 127.0.0.1: só este computador acessa a API (o frontend roda na
-    #   mesma máquina). "0.0.0.0" abriria a API para toda a rede Wi-Fi.
-    # - debug desligado por padrão: o depurador do Flask permite executar
-    #   código Python pelo navegador. Para ligar de propósito, no PowerShell:
-    #   $env:FLASK_DEBUG="1"; python app.py
     debug = os.getenv("FLASK_DEBUG") == "1"
     app.run(debug=debug, host="127.0.0.1", port=5000)

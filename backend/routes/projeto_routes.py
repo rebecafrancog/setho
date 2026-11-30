@@ -1,8 +1,4 @@
-"""Projetos de arrecadação no catálogo público.
-
-O cadastro (POST/PUT) fica nas rotas da ONG, porque só a organização
-dona pode publicar. Aqui é só leitura.
-"""
+"""Projetos de arrecadação no catálogo público."""
 
 from flask import Blueprint, jsonify, request
 

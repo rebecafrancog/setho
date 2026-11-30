@@ -860,7 +860,6 @@ header button {
     overflow-wrap: anywhere
 }
 
-/* Public pages have no authenticated toolbar or reserved bottom-navigation gap. */
 .phone.public main {
     padding-bottom: 28px
 }
@@ -912,7 +911,6 @@ header button {
     }
 }
 
-/* Responsive layout: mobile first, tablet, then desktop. */
 .responsive-card-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -1048,10 +1046,6 @@ header button {
     position: relative
 }
 
-
-
-
-/* Rodapé: aviso "Apoie o projeto" (fica abaixo do slogan, discreto) */
 .footer-support {
     margin: 0;
     max-width: 340px;
@@ -1070,7 +1064,6 @@ header button {
     text-decoration: underline
 }
 
-/* Campos de estado (select nativo) e aviso do CEP */
 .native-select {
     width: 100%;
     min-height: 48px;

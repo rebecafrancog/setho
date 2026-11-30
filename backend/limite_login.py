@@ -1,23 +1,13 @@
-"""Limite de tentativas de login (proteção contra força bruta).
-
-Força bruta = um programa que testa milhares de senhas até acertar.
-Regra: depois de MAX_FALHAS senhas erradas para o mesmo e-mail, vindas do
-mesmo endereço IP, dentro de JANELA, o login fica bloqueado até a falha
-mais antiga sair da janela. Acertar a senha zera a contagem.
-
-As falhas ficam na memória do processo: somem quando o backend reinicia.
-Para um servidor com vários processos, o próximo passo seria guardá-las num
-lugar compartilhado (banco ou Redis), por exemplo com a biblioteca Flask-Limiter.
-"""
+"""Limite de tentativas de login (proteção contra força bruta)."""
 
 import time
 from threading import Lock
 
 MAX_FALHAS = 5
-JANELA = 15 * 60  # segundos
+JANELA = 15 * 60
 
 _falhas: dict[tuple[str, str], list[float]] = {}
-_trava = Lock()  # o servidor atende vários pedidos ao mesmo tempo (threads)
+_trava = Lock()
 
 
 def _recentes(chave, agora):

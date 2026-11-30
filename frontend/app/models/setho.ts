@@ -1,10 +1,4 @@
-/**
- * Modelos principais do domínio SETHO.
- *
- * Em um projeto acadêmico, os modelos documentam quais dados circulam entre
- * interface, regras de negócio e persistência. Eles também ajudam o TypeScript
- * a encontrar erros antes da execução.
- */
+/** Modelos principais do domínio SETHO. */
 export type AccountRole = 'user' | 'ong';
 
 export interface Account {
@@ -13,9 +7,9 @@ export interface Account {
   email: string;
   password: string;
   city: string;
-  state?: string;  // sigla do estado, ex.: "PB"
-  cep?: string;    // só números
-  phone?: string;  // WhatsApp com DDD, só números
+  state?: string;  
+  cep?: string;    
+  phone?: string;  
   role: AccountRole;
   org?: string;
   photo?: string;
@@ -23,10 +17,7 @@ export interface Account {
   notifications?: boolean;
   /** Selo "Apoiador SETHO": a conta apoiou a manutenção da plataforma. */
   supporter?: boolean;
-  /**
-   * CPF da conta de voluntário, mascarado ("***.***.247-25"). O número
-   * completo nunca sai da API (LGPD). Vazio em contas de ONG e antigas.
-   */
+  /** CPF da conta de voluntário, mascarado ("***.***.247-25"). */
   cpfMascarado?: string;
   /** Equipe SETHO: vê a "Área da equipe" (aprovar pedidos de selo). */
   isAdmin?: boolean;
@@ -47,18 +38,15 @@ export interface Organization {
   description: string;
   mission: string;
   history: string;
-  mainNeeds?: string;  // principais necessidades, um item por linha
+  mainNeeds?: string;  
   image: string;
   cover?: string;
   state?: string;
   cep?: string;
   address?: string;
-  phone?: string;  // WhatsApp da ONG, só números
+  phone?: string;  
   cnpj?: string;
-  /**
-   * Chave Pix da ONG, já padronizada pelo backend. Com ela, a tela de doação
-   * gera um Pix de verdade que cai direto na conta da ONG.
-   */
+  /** Chave Pix da ONG, já padronizada pelo backend. */
   pixKey?: string | null;
   /** Selo "Apoiador SETHO": a conta dona da ONG apoiou a manutenção da plataforma. */
   supporter?: boolean;
@@ -87,7 +75,7 @@ export interface Opportunity {
   category: string;
   /** Data de início (AAAA-MM-DD). */
   date: string;
-  /** Data de término estimada (RN03). Vagas antigas: igual ao início. */
+  /** Data de término estimada (RN03). */
   endDate?: string;
   time: string;
   location: string;
@@ -99,10 +87,7 @@ export interface Opportunity {
   available_slots?: number;
 }
 
-/**
- * Situação da doação. Pix de verdade (ONG com chave Pix) começa "pendente"
- * e só conta nos totais quando a ONG confirma que o dinheiro chegou.
- */
+/** Situação da doação. */
 export type DonationStatus = 'pendente' | 'confirmada' | 'nao_recebida';
 
 export const donationStatusLabel: Record<DonationStatus, string> = {

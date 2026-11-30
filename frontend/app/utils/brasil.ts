@@ -1,10 +1,3 @@
-/**
- * Utilidades brasileiras: estados, máscaras de CEP e telefone, link do
- * WhatsApp e consulta de CEP no ViaCEP (https://viacep.com.br).
- *
- * O banco guarda CEP e telefone só com números; estas funções formatam
- * para mostrar na tela.
- */
 
 export const ESTADOS: { sigla: string; nome: string }[] = [
   { sigla: "AC", nome: "Acre" },
@@ -64,11 +57,6 @@ export function formatarCnpj(valor: unknown) {
     .replace(/(\d{4})(\d{1,2})$/, "$1-$2");
 }
 
-/**
- * Confere os dígitos verificadores do CPF (os 2 últimos números), com a mesma
- * conta que o backend faz em validacao.py. CPFs com todos os números iguais
- * (111.111.111-11) passam na conta, mas não existem: também são recusados.
- */
 export function cpfValido(valor: unknown) {
   const d = soDigitos(valor);
   if (d.length !== 11 || /^(\d)\1+$/.test(d)) return false;
@@ -124,17 +112,14 @@ export type EnderecoCep = {
   address: string;
 };
 
-/**
- * Consulta o CEP no ViaCEP. Devolve null se o CEP não existir.
- * Lança erro se o serviço estiver fora do ar (a tela pede para preencher à mão).
- */
+/** Consulta o CEP no ViaCEP. */
 export async function buscarCep(cep: string): Promise<EnderecoCep | null> {
   const d = soDigitos(cep);
   if (d.length !== 8) return null;
   const resposta = await fetch(`https://viacep.com.br/ws/${d}/json/`);
   if (!resposta.ok) throw new Error("ViaCEP indisponível");
   const dados = await resposta.json();
-  if (dados.erro) return null; // o ViaCEP responde {erro: true} para CEP inexistente
+  if (dados.erro) return null; 
   return {
     state: dados.uf,
     city: dados.localidade,
