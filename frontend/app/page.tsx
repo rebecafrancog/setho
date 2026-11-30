@@ -30,7 +30,13 @@ import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { seed, repository, categories } from "./data";
-import { money, date } from "./utils/formatters";
+import {
+  money,
+  date,
+  DOACAO_MAXIMA,
+  textoDeValor,
+  valorDoTexto,
+} from "./utils/formatters";
 import { Form, Choice, field } from "./forms";
 import type {
   Account,
@@ -99,6 +105,9 @@ export default function App() {
     [cat, setCat] = useState("all"),
     [day, setDay] = useState(""),
     [amount, setAmount] = useState("50"),
+    // Texto digitado em "Outro valor" (ex.: "12,50"). Fica separado dos botões
+    // de valor: digitar 250 não "cai" no botão de R$ 25 no meio do caminho.
+    [customAmount, setCustomAmount] = useState(""),
     [step, setStep] = useState(1),
     [draft, setDraft] = useState<Partial<OngSignup>>({}),
     [activityStatus, setActivityStatus] = useState("all"),
@@ -826,8 +835,11 @@ export default function App() {
         <div className="donation-amounts">
           {[25, 50, 100, 200].map((v) => (
             <button
-              className={amount === String(v) ? "selected" : ""}
-              onClick={() => setAmount(String(v))}
+              className={!customAmount && amount === String(v) ? "selected" : ""}
+              onClick={() => {
+                setAmount(String(v));
+                setCustomAmount("");
+              }}
               key={v}
             >
               {money(v).replace(",00", "")}
@@ -836,13 +848,16 @@ export default function App() {
           <label className="custom-amount">
             <span>Outro valor</span>
             <input
-              type="number"
+              type="text"
+              inputMode="decimal"
               aria-label="Outro valor em reais"
-              min="1"
-              step="0.01"
-              placeholder="R$"
-              value={[25, 50, 100, 200].includes(Number(amount)) ? "" : amount}
-              onChange={(e) => setAmount(e.target.value)}
+              placeholder="R$ 0,00"
+              value={customAmount}
+              onChange={(e) => {
+                const texto = textoDeValor(e.target.value);
+                setCustomAmount(texto);
+                setAmount(texto ? String(valorDoTexto(texto)) : "");
+              }}
             />
           </label>
         </div>
@@ -876,6 +891,10 @@ export default function App() {
             const value = Number(amount);
             if (!Number.isFinite(value) || value < 1) {
               toast.error("Informe um valor de pelo menos R$ 1.");
+              return;
+            }
+            if (value > DOACAO_MAXIMA) {
+              toast.error("O valor máximo por doação é R$ 100.000,00.");
               return;
             }
             if (!requireLogin()) return;
@@ -1283,7 +1302,7 @@ export default function App() {
           busyText="Criando sua conta…"
           initial={{ name: googleSignup.name }}
           fields={[
-            field("name", "Nome"),
+            field("name", "Nome", "nome"),
             field("cpf", "CPF", "cpf"),
             field("phone", "WhatsApp para contato", "tel"),
             field("cep", "CEP", "cep"),
@@ -1334,7 +1353,7 @@ export default function App() {
           submit="Criar conta"
           busyText="Criando sua conta…"
           fields={[
-            field("name", "Nome"),
+            field("name", "Nome", "nome"),
             field("cpf", "CPF", "cpf"),
             field("email", "E-mail", "email"),
             field("phone", "WhatsApp para contato", "tel"),
@@ -1435,9 +1454,9 @@ export default function App() {
       ],
       // Pelo Google, o e-mail é o da conta Google e não há senha.
       googleSignup
-        ? [field("responsible", "Nome do responsável")]
+        ? [field("responsible", "Nome do responsável", "nome")]
         : [
-            field("responsible", "Nome do responsável"),
+            field("responsible", "Nome do responsável", "nome"),
             field("email", "E-mail", "email"),
             field("password", "Senha", "password"),
             field("confirm", "Confirmar senha", "password"),
@@ -1914,7 +1933,7 @@ export default function App() {
                   field("confirm", "Confirmar senha", "password"),
                 ]
               : [
-                  field("name", "Nome"),
+                  field("name", "Nome", "nome"),
                   field("email", "E-mail", "email"),
                   field("phone", "WhatsApp para contato", "tel"),
                   field("cep", "CEP", "cep"),

@@ -10,7 +10,7 @@ from documentos import com_mascara_cnpj, com_mascara_cpf, novo_cnpj, novo_cpf
 from models import Organization, User, db
 from validacao import DadoInvalido, cnpj, cpf
 
-BASE = {"name": "Nova Pessoa", "password": "123456", "city": "Recife", "state": "PE",
+BASE = {"name": "Nova Pessoa", "password": "Senha@123", "city": "Recife", "state": "PE",
         "cep": "50030-000", "phone": "(81) 98888-0000"}
 
 

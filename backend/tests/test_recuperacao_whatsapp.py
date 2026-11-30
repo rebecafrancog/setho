@@ -50,9 +50,9 @@ def test_codigo_vai_para_o_whatsapp_da_conta_e_troca_a_senha(client, envios):
     assert envios["email"] == []
     telefone, codigo = envios["whatsapp"][-1]
     assert telefone == "83988880001" and len(codigo) == 6
-    r = client.post("/auth/reset", json={"email": EMAIL, "code": codigo, "password": "novasenha"})
+    r = client.post("/auth/reset", json={"email": EMAIL, "code": codigo, "password": "Nova@senha1"})
     assert r.status_code == 200
-    assert client.post("/auth/login", json={"email": EMAIL, "password": "novasenha"}).status_code == 200
+    assert client.post("/auth/login", json={"email": EMAIL, "password": "Nova@senha1"}).status_code == 200
 
 
 def test_sem_canal_continua_sendo_por_email(client, envios):

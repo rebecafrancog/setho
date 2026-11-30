@@ -21,7 +21,7 @@ from email_service import enviar_email
 from google_login import google_configurado, verificar_credencial
 from sms_service import celular, enviar_codigo_sms, sms_configurado
 from whatsapp_service import enviar_codigo_whatsapp, whatsapp_disponivel
-from validacao import cep, cnpj, cpf, uf, whatsapp
+from validacao import cep, cnpj, cpf, nome_pessoa, senha_forte, uf, whatsapp
 from authz import current_user, make_token
 from exclusao import excluir_conta
 from models import Favorite, Notification, Organization, PasswordResetToken, User, db
@@ -31,7 +31,6 @@ auth_bp = Blueprint("auth", __name__)
 # Validação feita AQUI, no backend: a do formulário pode ser pulada por quem
 # chama a API direto. Formato simples: algo@dominio.algo, sem espaços.
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-SENHA_MINIMA = 6
 
 
 def email_valido(email: str) -> bool:
@@ -56,10 +55,13 @@ def register():
     email = google["email"] if google else str(data["email"]).strip().lower()
     if not email_valido(email):
         return jsonify({"error": "Informe um e-mail válido, como nome@exemplo.com"}), 400
-    if not google and len(str(data["password"])) < SENHA_MINIMA:
-        return jsonify({"error": f"A senha precisa ter pelo menos {SENHA_MINIMA} caracteres"}), 400
-    if not str(data["name"]).strip() or not str(data["city"]).strip():
-        return jsonify({"error": "Preencha nome e cidade"}), 400
+    # Senha forte (letra, número e caractere especial) e nome só com letras:
+    # regras em validacao.py; um valor errado vira resposta 400.
+    if not google:
+        senha_forte(data["password"])
+    nome = nome_pessoa(data["name"])
+    if not str(data["city"]).strip():
+        return jsonify({"error": "Preencha a cidade"}), 400
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "E-mail já cadastrado"}), 409
     if google and User.query.filter_by(google_sub=google["sub"]).first():
@@ -81,7 +83,7 @@ def register():
             return jsonify({"error": "Este CNPJ já está cadastrado no SETHO."}), 409
 
     user = User(
-        name=data["name"].strip(),
+        name=nome,
         email=email,
         role=data["role"],
         city=data["city"].strip(),
@@ -221,7 +223,7 @@ def update_current_user():
             return jsonify({"error": "Este e-mail já está em uso."}), 409
         user.email = email
     if "name" in data:
-        user.name = data["name"].strip()
+        user.name = nome_pessoa(data["name"])
     if "city" in data:
         user.city = data["city"].strip()
     if "state" in data:
@@ -245,9 +247,7 @@ def change_password():
     user = current_user()
     if not user:
         return jsonify({"error": "Usuário não encontrado"}), 404
-    password = (request.get_json() or {}).get("password", "")
-    if len(password) < SENHA_MINIMA:
-        return jsonify({"error": f"A senha precisa ter pelo menos {SENHA_MINIMA} caracteres"}), 400
+    password = senha_forte((request.get_json() or {}).get("password", ""))
     user.set_password(password)
     # Desconecta os outros aparelhos: tokens antigos param de valer. Quem
     # trocou a senha recebe um token novo para continuar logado aqui.
@@ -373,8 +373,7 @@ def reset_password():
     password = str(data.get("password", ""))
     invalido = jsonify({"error": "Código inválido ou expirado. Peça um novo código."}), 400
 
-    if len(password) < SENHA_MINIMA:
-        return jsonify({"error": f"A senha precisa ter pelo menos {SENHA_MINIMA} caracteres"}), 400
+    senha_forte(password)
 
     user = User.query.filter_by(email=email).first()
     token = _codigo_ativo(user.id) if user else None

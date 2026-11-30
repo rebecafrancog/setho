@@ -224,3 +224,55 @@ def status_vaga(valor) -> str:
         raise DadoInvalido("Status inválido: use Ativo ou Encerrado.")
     return valor
 
+
+
+# ---------- Contas: nome da pessoa e senha forte ----------
+
+NOME_MAXIMO = 120
+SENHA_MINIMA = 8
+SENHA_MAXIMA = 128
+_PONTUACAO_DO_NOME = " '-.’"
+
+
+def nome_pessoa(valor) -> str:
+    """Nome de pessoa (voluntário ou responsável pela ONG): só letras.
+
+    Aceita acentos, espaços, hífen, apóstrofo e ponto ("Maria D'Ávila",
+    "Ana-Luísa", "J. Silva"). Números e outros símbolos são recusados.
+    Espaços repetidos viram um só.
+    """
+    nome = " ".join(str(valor or "").split())
+    if not nome:
+        raise DadoInvalido("Preencha o nome.")
+    if len(nome) > NOME_MAXIMO:
+        raise DadoInvalido(f"O nome pode ter no máximo {NOME_MAXIMO} caracteres.")
+    if any(c.isdigit() for c in nome):
+        raise DadoInvalido("O nome não pode ter números.")
+    if not all(c.isalpha() or c in _PONTUACAO_DO_NOME for c in nome):
+        raise DadoInvalido("O nome deve ter apenas letras, sem números ou símbolos.")
+    if sum(c.isalpha() for c in nome) < 2:
+        raise DadoInvalido("Informe um nome com pelo menos 2 letras.")
+    return nome
+
+
+def senha_forte(valor) -> str:
+    """Senha nova: pelo menos 8 caracteres, com letra, número e caractere especial.
+
+    Vale para criar conta, trocar e recuperar a senha. O login de contas
+    antigas não muda: quem já tem senha continua entrando com ela.
+    """
+    senha = str(valor or "")
+    faltando = []
+    if len(senha) < SENHA_MINIMA:
+        faltando.append(f"pelo menos {SENHA_MINIMA} caracteres")
+    if not any(c.isalpha() for c in senha):
+        faltando.append("uma letra")
+    if not any(c.isdigit() for c in senha):
+        faltando.append("um número")
+    if not any(not c.isalnum() and not c.isspace() for c in senha):
+        faltando.append("um caractere especial (como ! @ # $ %)")
+    if faltando:
+        raise DadoInvalido("A senha precisa ter " + ", ".join(faltando) + ".")
+    if len(senha) > SENHA_MAXIMA:
+        raise DadoInvalido(f"A senha pode ter no máximo {SENHA_MAXIMA} caracteres.")
+    return senha

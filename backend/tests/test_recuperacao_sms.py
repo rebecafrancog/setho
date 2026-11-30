@@ -57,7 +57,7 @@ def test_codigo_vai_por_sms_e_troca_a_senha(client, envios):
     assert r.status_code == 200 and "SMS" in r.get_json()["message"]
     telefone, codigo = envios["sms"][-1]
     assert telefone == "83988880001" and envios["email"] == []
-    r = client.post("/auth/reset", json={"email": EMAIL, "code": codigo, "password": "novasenha"})
+    r = client.post("/auth/reset", json={"email": EMAIL, "code": codigo, "password": "Nova@senha1"})
     assert r.status_code == 200
 
 

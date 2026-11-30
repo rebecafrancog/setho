@@ -164,6 +164,6 @@ def test_excluir_conta_google_confirma_com_google(client):
 def test_conta_google_pode_criar_senha_depois(client):
     r = client.post("/auth/register", json={**CADASTRO, "google_credential": "credencial-nova"})
     cabecalho = {"Authorization": "Bearer " + r.get_json()["access_token"]}
-    r = client.put("/auth/password", json={"password": "senhaNova1"}, headers=cabecalho)
+    r = client.put("/auth/password", json={"password": "Senha@Nova1"}, headers=cabecalho)
     assert r.status_code == 200
-    auth(client, "nova.pessoa@gmail.com", "senhaNova1")
+    auth(client, "nova.pessoa@gmail.com", "Senha@Nova1")

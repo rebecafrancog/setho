@@ -8,7 +8,7 @@ from models import User, db
 
 def _conta(client, email, estado, cidade, cep):
     r = client.post("/auth/register", json={
-        "name": "Pessoa " + estado, "email": email, "password": "123456", "role": "user",
+        "name": "Pessoa " + estado, "email": email, "password": "Senha@123", "role": "user",
         "city": cidade, "state": estado, "cep": cep, "phone": "(81) 98888-0000",
         "cpf": novo_cpf(),
     })

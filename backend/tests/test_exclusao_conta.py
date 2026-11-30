@@ -52,10 +52,10 @@ def test_voluntario_e_apagado_mas_a_doacao_continua_sem_nome(client, app, usuari
 
 def test_email_e_cpf_ficam_livres_para_um_novo_cadastro(client):
     documento = novo_cpf()
-    dados = {"name": "Ana", "email": "ana@setho.com", "password": SENHA, "city": "Recife", "state": "PE",
+    dados = {"name": "Ana", "email": "ana@setho.com", "password": "Senha@123", "city": "Recife", "state": "PE",
              "cep": "50030000", "phone": "81988880000", "role": "user", "cpf": documento}
     token = client.post("/auth/register", json=dados).get_json()["access_token"]
-    _excluir(client, {"Authorization": "Bearer " + token})
+    _excluir(client, {"Authorization": "Bearer " + token}, "Senha@123")
     assert client.post("/auth/register", json=dados).status_code == 201
 
 

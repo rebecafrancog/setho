@@ -12,12 +12,12 @@ from tests.conftest import auth
 def equipe(client, app):
     """Uma conta da equipe SETHO (is_admin), criada como no site."""
     client.post("/auth/register", json={
-        "name": "Equipe SETHO", "email": "equipe@setho.com", "password": "123456", "role": "user",
+        "name": "Equipe SETHO", "email": "equipe@setho.com", "password": "Senha@123", "role": "user",
         "city": "João Pessoa", "state": "PB", "cep": "58010000", "phone": "83977770000", "cpf": novo_cpf(),
     })
     resultado = app.test_cli_runner().invoke(admin, ["equipe@setho.com"])
     assert "agora faz parte da equipe" in resultado.output
-    return auth(client, "equipe@setho.com")
+    return auth(client, "equipe@setho.com", "Senha@123")
 
 
 @pytest.fixture()

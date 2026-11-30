@@ -26,6 +26,8 @@ from models import (
 
 donation_bp = Blueprint("donations", __name__, url_prefix="/api")
 
+DOACAO_MAXIMA = Decimal("100000.00")  # R$ 100.000,00 por doação
+
 
 def _campaign(target_id, target_kind):
     if not target_id:
@@ -61,8 +63,10 @@ def create_donation():
         amount = Decimal("0")
     if not amount.is_finite() or amount < 1:
         return jsonify({"error": "Informe um valor de pelo menos R$ 1."}), 400
-    if amount >= Decimal("10000000000"):  # limite da coluna Numeric(12, 2)
-        return jsonify({"error": "Valor de doação acima do permitido."}), 400
+    # Teto por doação: evita valores digitados por engano (ex.: um zero a mais)
+    # e fica bem abaixo do limite da coluna Numeric(12, 2). O site usa o mesmo.
+    if amount > DOACAO_MAXIMA:
+        return jsonify({"error": "O valor máximo por doação é R$ 100.000,00."}), 400
 
     org = db.session.get(Organization, data.get("org_id"))
     if not org or org.deactivated_at:  # ONG que excluiu a conta não recebe doações

@@ -5,7 +5,7 @@ import pytest
 from documentos import novo_cnpj, novo_cpf
 
 
-NOVO = {"name": "Nova", "email": "nova@setho.com", "password": "123456", "city": "Recife",
+NOVO = {"name": "Nova", "email": "nova@setho.com", "password": "Senha@123", "city": "Recife",
         "state": "pe", "cep": "50030-000", "phone": "(81) 98888-0000", "role": "user",
         "cpf": novo_cpf()}
 

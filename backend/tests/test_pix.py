@@ -60,7 +60,7 @@ def test_ong_cadastra_edita_e_remove_a_chave_pix(client, ong_a):
 
 def test_cadastro_de_ong_com_chave_pix(client):
     documento = novo_cnpj()
-    conta = {"name": "Nova", "email": "pix.ong@setho.com", "password": "123456", "city": "Recife",
+    conta = {"name": "Nova", "email": "pix.ong@setho.com", "password": "Senha@123", "city": "Recife",
              "state": "PE", "cep": "50030000", "phone": "81988880000", "role": "ong", "cnpj": documento}
     token = client.post("/auth/register", json=conta).get_json()["access_token"]
     headers = {"Authorization": "Bearer " + token}

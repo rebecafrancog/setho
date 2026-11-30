@@ -1,6 +1,6 @@
 "use client";
 import { Fragment, useRef, useState, type ReactNode } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { Check, Circle, Eye, EyeOff } from "lucide-react";
 import {
   Select,
   SelectTrigger,
@@ -47,6 +47,28 @@ const DOCUMENTOS: Record<
     erro: "CNPJ inválido. Confira os 14 números.",
   },
 };
+/**
+ * Senha nova (cadastro, troca e recuperação): as mesmas regras do backend
+ * (validacao.senha_forte). A lista aparece embaixo do campo e vai marcando
+ * cada regra cumprida enquanto a pessoa digita.
+ */
+const REGRAS_SENHA: { texto: string; ok: (s: string) => boolean }[] = [
+  { texto: "Pelo menos 8 caracteres", ok: (s) => s.length >= 8 },
+  { texto: "Uma letra", ok: (s) => /\p{L}/u.test(s) },
+  { texto: "Um número", ok: (s) => /\p{N}/u.test(s) },
+  {
+    texto: "Um caractere especial (como ! @ # $ %)",
+    ok: (s) => /[^\p{L}\p{N}\s]/u.test(s),
+  },
+];
+
+/**
+ * Nome de pessoa (campo do tipo 'nome'): só letras, com acentos, espaços,
+ * hífen, apóstrofo e ponto. Números são apagados enquanto a pessoa digita.
+ */
+const NOME_PERMITIDO = /^[\p{L}\s'’.-]+$/u;
+const nomeValido = (v: string) =>
+  NOME_PERMITIDO.test(v.trim()) && (v.match(/\p{L}/gu) ?? []).length >= 2;
 import { errorMessage } from "./utils/errors";
 import { Spinner } from "@/components/ui/spinner";
 import { SlowHint } from "./components/common/slow-hint";
@@ -295,6 +317,23 @@ export function Form({
             setError(documento.erro);
             return;
           }
+          if (f.type === "nome" && valor && !nomeValido(valor)) {
+            setError(
+              `${f.label}: use apenas letras, sem números ou símbolos.`,
+            );
+            return;
+          }
+        }
+        if (newPassword && submitted.password !== undefined) {
+          const falta = REGRAS_SENHA.filter((r) => !r.ok(submitted.password));
+          if (falta.length) {
+            setError(
+              "A senha precisa ter: " +
+                falta.map((r) => r.texto.toLowerCase()).join(", ") +
+                ".",
+            );
+            return;
+          }
         }
         setBusy(true);
         try {
@@ -369,13 +408,18 @@ export function Form({
                     name={f.key}
                     type={
                       (f.type === "password" && visible[f.key]) ||
-                      DOCUMENTOS[f.type ?? ""]
+                      DOCUMENTOS[f.type ?? ""] ||
+                      f.type === "nome"
                         ? "text"
                         : f.type || "text"
                     }
                     required={!f.optional}
                     min={f.type === "number" ? 1 : undefined}
-                    minLength={f.type === "password" ? 6 : undefined}
+                    minLength={
+                      f.type === "password" && newPassword && f.key === "password"
+                        ? 8
+                        : undefined
+                    }
                     value={values[f.key] || ""}
                     onChange={(e) =>
                       change(
@@ -384,7 +428,9 @@ export function Form({
                           ? formatarTelefone(e.target.value)
                           : DOCUMENTOS[f.type ?? ""]
                             ? DOCUMENTOS[f.type ?? ""].formatar(e.target.value)
-                            : e.target.value,
+                            : f.type === "nome"
+                              ? e.target.value.replace(/\p{N}/gu, "")
+                              : e.target.value,
                       )
                     }
                     inputMode={
@@ -408,7 +454,9 @@ export function Form({
                           ? "email"
                           : f.type === "tel"
                             ? "tel"
-                            : undefined
+                            : f.type === "nome"
+                              ? "name"
+                              : undefined
                     }
                   />
                   {f.type === "password" && (
@@ -433,6 +481,24 @@ export function Form({
                 </div>
               )}
             </label>
+            {newPassword && f.key === "password" && (
+              <ul className="password-rules" aria-label="Requisitos da senha">
+                {REGRAS_SENHA.map((r) => {
+                  const ok = r.ok(values.password || "");
+                  return (
+                    <li key={r.texto} className={ok ? "ok" : undefined}>
+                      {ok ? (
+                        <Check size={14} aria-hidden="true" />
+                      ) : (
+                        <Circle size={14} aria-hidden="true" />
+                      )}
+                      {r.texto}
+                      <span className="sr-only">{ok ? " (cumprido)" : " (pendente)"}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
             {below?.(f, values[f.key] || "", (v: string) => change(f.key, v))}
           </Fragment>
         ),
