@@ -18,6 +18,8 @@ os.environ["JWT_SECRET_KEY"] = "chave-apenas-para-testes-automatizados-123456"
 os.environ["GEMINI_API_KEY"] = ""
 # Mesmo motivo: nenhum teste envia e-mail de verdade (cai no "plano B", o terminal).
 os.environ["EMAIL_PROVEDORES"] = ""
+# ID fictício: os testes do login com Google simulam o Google (nunca o chamam).
+os.environ["GOOGLE_CLIENT_ID"] = "id-de-teste.apps.googleusercontent.com"
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pytest  # noqa: E402

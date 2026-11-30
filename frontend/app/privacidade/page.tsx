@@ -15,7 +15,7 @@ import Link from "next/link";
 
 /** E-mail do projeto para pedidos sobre dados pessoais (direitos da LGPD). */
 const EMAIL_CONTATO = "rebecafrancog@gmail.com";
-const ATUALIZADA_EM = "22 de novembro de 2026";
+const ATUALIZADA_EM = "29 de novembro de 2026";
 
 export const metadata: Metadata = {
   title: "Política de Privacidade · SETHO",
@@ -71,6 +71,7 @@ export default function PoliticaDePrivacidade() {
         <li>Textos que você escreve nas ferramentas de inteligência artificial.</li>
         <li>Códigos de recuperação de senha (guardados criptografados e válidos por 15 minutos).</li>
         <li>Tentativas de login com senha errada, por alguns minutos, para bloquear quem tenta adivinhar senhas.</li>
+        <li>Se você entrar com o Google: o nome, o e-mail confirmado pelo Google e um código que identifica a sua conta Google. A sua senha do Google nunca chega ao SETHO.</li>
       </ul>
 
       <h2>3. Para que usamos os seus dados</h2>
@@ -106,6 +107,7 @@ export default function PoliticaDePrivacidade() {
         <li><b>Render</b>: servidor que executa o sistema (nos Estados Unidos).</li>
         <li><b>Vercel</b>: hospedagem das páginas do site.</li>
         <li><b>Google (Gemini)</b>: inteligência artificial que sugere textos. Recebe o texto que você pediu para melhorar e, no caso das ONGs, o nome, a causa e a cidade da organização.</li>
+        <li><b>Google (login)</b>: se você escolher &quot;Entrar com Google&quot;, o Google confirma quem você é e nos envia o seu nome e e-mail. O Google fica sabendo que você entrou no SETHO.</li>
         <li><b>Gmail e Brevo</b>: envio de e-mails, como o código de recuperação de senha.</li>
         <li><b>Twilio e Meta (WhatsApp)</b>: envio do código de recuperação por SMS ou WhatsApp, quando essa opção estiver disponível e você a escolher. Recebem o número do celular e o código.</li>
         <li><b>ViaCEP</b>: ao digitar um CEP, o seu navegador consulta esse serviço público para preencher o endereço. Só o CEP é enviado.</li>

@@ -49,7 +49,8 @@ import { SlowHint } from "./components/common/slow-hint";
 import { SupporterPage } from "./components/apoio/supporter-page";
 import { AdminPanel } from "./components/admin/admin-panel";
 import { Spinner } from "@/components/ui/spinner";
-import type { OngSignup } from "./services/repository";
+import type { GoogleSignup, OngSignup } from "./services/repository";
+import { GoogleButton } from "./components/auth/google-button";
 import { accountHome, allowedAccountRoute } from "./auth";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -106,6 +107,8 @@ export default function App() {
     [checkout, setCheckout] = useState<PendingDonation | null>(null),
     // Qual conta de demonstração está entrando (mostra o carregamento no botão).
     [demoBusy, setDemoBusy] = useState<"" | "user" | "ong">(""),
+    // Primeiro acesso pelo Google: falta completar o cadastro (CPF/CNPJ, cidade...).
+    [googleSignup, setGoogleSignup] = useState<GoogleSignup | null>(null),
     [completedDonation, setCompletedDonation] = useState<Donation | null>(
       null,
     );
@@ -250,6 +253,30 @@ export default function App() {
     await refresh();
     sessionStorage.removeItem("setho-return");
     go(accountHome(account.role));
+  };
+  // "Entrar com Google": entra direto ou, no primeiro acesso, vai completar o cadastro.
+  const enterWithGoogle = async (credential: string) => {
+    const result = await repository.loginGoogle(credential, remember);
+    if ("account" in result) {
+      setGoogleSignup(null);
+      await finishLogin(result.account);
+      return;
+    }
+    setGoogleSignup(result.signup);
+    go("cadastro");
+  };
+  // Exclusão de conta (LGPD): pela senha ou, em conta sem senha, pelo Google.
+  const deleteMyAccount = async (password: string, googleCredential?: string) => {
+    if (
+      !window.confirm(
+        "Tem certeza? A sua conta será excluída e isso não pode ser desfeito.",
+      )
+    )
+      return;
+    await repository.deleteAccount(password, googleCredential);
+    await refresh();
+    toast.success("Sua conta foi excluída. Obrigado por ter feito parte do SETHO.");
+    go("");
   };
   // Contas de demonstração criadas pelo backend/seed.py.
   const demo = async (role: "user" | "ong") => {
@@ -1209,6 +1236,7 @@ export default function App() {
         <div className="or-divider">
           <span>ou</span>
         </div>
+        <GoogleButton onCredential={enterWithGoogle} />
         {link("cadastro", "Criar conta", "secondary")}
         {link("cadastro-ong", "Cadastrar minha ONG", "text-link")}
         <details className="demo-access">
@@ -1242,10 +1270,65 @@ export default function App() {
         </details>
       </>
     );
+  } else if (page === "cadastro" && googleSignup) {
+    body = (
+      <>
+        {title(
+          "Complete seu cadastro",
+          `Você está entrando com o Google como ${googleSignup.email}. Falta só informar estes dados.`,
+        )}
+        <Form
+          key={route + "-google"}
+          submit="Concluir cadastro"
+          busyText="Criando sua conta…"
+          initial={{ name: googleSignup.name }}
+          fields={[
+            field("name", "Nome"),
+            field("cpf", "CPF", "cpf"),
+            field("phone", "WhatsApp para contato", "tel"),
+            field("cep", "CEP", "cep"),
+            field("state", "Estado", "uf"),
+            field("city", "Cidade"),
+          ]}
+          onSubmit={async (v) => {
+            const account = await repository.registerUser(
+              {
+                name: v.name,
+                city: v.city,
+                state: v.state,
+                cep: v.cep,
+                phone: v.phone,
+                cpf: v.cpf,
+                googleCredential: googleSignup.credential,
+              },
+              remember,
+            );
+            setGoogleSignup(null);
+            await finishLogin(account);
+          }}
+        />
+        <p className="note">
+          Ao criar a conta, você concorda com a{" "}
+          <a href="/privacidade" target="_blank" rel="noopener noreferrer">
+            Política de Privacidade
+          </a>
+          . Você entra pelo Google e pode criar uma senha do SETHO depois, em
+          Perfil → Alterar senha.
+        </p>
+        {link("cadastro-ong", "Sou responsável por uma ONG", "secondary")}
+        <button className="text-button" onClick={() => setGoogleSignup(null)}>
+          Cancelar e usar e-mail e senha
+        </button>
+      </>
+    );
   } else if (page === "cadastro") {
     body = (
       <>
         {title("Criar conta de usuário")}
+        <GoogleButton text="signup_with" onCredential={enterWithGoogle} />
+        <div className="or-divider">
+          <span>ou preencha</span>
+        </div>
         <Form
           key={route}
           submit="Criar conta"
@@ -1350,12 +1433,15 @@ export default function App() {
         field("mainNeeds", "Principais necessidades", "textarea"),
         field("image", "Logo/foto", "file", true),
       ],
-      [
-        field("responsible", "Nome do responsável"),
-        field("email", "E-mail", "email"),
-        field("password", "Senha", "password"),
-        field("confirm", "Confirmar senha", "password"),
-      ],
+      // Pelo Google, o e-mail é o da conta Google e não há senha.
+      googleSignup
+        ? [field("responsible", "Nome do responsável")]
+        : [
+            field("responsible", "Nome do responsável"),
+            field("email", "E-mail", "email"),
+            field("password", "Senha", "password"),
+            field("confirm", "Confirmar senha", "password"),
+          ],
     ];
     body = (
       <>
@@ -1388,10 +1474,22 @@ export default function App() {
             </div>
           </div>
         )}
+        {step === 4 && googleSignup && (
+          <p className="note">
+            A conta da ONG vai entrar com o Google ({googleSignup.email}).{" "}
+            <button className="text-button" onClick={() => setGoogleSignup(null)}>
+              Usar e-mail e senha
+            </button>
+          </p>
+        )}
         <Form
-          key={step}
+          key={step + (googleSignup ? "-google" : "")}
           fields={fields[step - 1]}
-          initial={draft}
+          initial={
+            googleSignup && !draft.responsible
+              ? { ...draft, responsible: googleSignup.name }
+              : draft
+          }
           below={
             step === 3
               ? (f, valor, alterar) =>
@@ -1429,7 +1527,12 @@ export default function App() {
             }
             // Na etapa 4 todos os campos obrigatórios das 4 etapas já foram
             // preenchidos (o formulário não deixa avançar sem eles).
-            await repository.registerOng(next as OngSignup, remember);
+            await repository.registerOng(
+              next as OngSignup,
+              remember,
+              googleSignup?.credential,
+            );
+            setGoogleSignup(null);
             await refresh();
             setStep(1);
             setDraft({});
@@ -1534,24 +1637,25 @@ export default function App() {
             mesmo e-mail{admin ? " e o mesmo CNPJ" : " e o mesmo CPF"}.
           </p>
         </section>
-        <Form
-          key={route}
-          submit="Excluir minha conta"
-          busyText="Excluindo…"
-          fields={[field("password", "Digite a sua senha para confirmar", "password")]}
-          onSubmit={async (v) => {
-            if (
-              !window.confirm(
-                "Tem certeza? A sua conta será excluída e isso não pode ser desfeito.",
-              )
-            )
-              return;
-            await repository.deleteAccount(v.password);
-            await refresh();
-            toast.success("Sua conta foi excluída. Obrigado por ter feito parte do SETHO.");
-            go("");
-          }}
-        />
+        {user!.hasPassword === false ? (
+          <>
+            <p className="note">
+              Para confirmar, entre de novo com a sua conta Google.
+            </p>
+            <GoogleButton
+              text="continue_with"
+              onCredential={(credential) => deleteMyAccount("", credential)}
+            />
+          </>
+        ) : (
+          <Form
+            key={route}
+            submit="Excluir minha conta"
+            busyText="Excluindo…"
+            fields={[field("password", "Digite a sua senha para confirmar", "password")]}
+            onSubmit={(v) => deleteMyAccount(v.password)}
+          />
+        )}
         {link("perfil", "Cancelar e voltar ao perfil", "text-link")}
       </>
     );
@@ -1793,7 +1897,13 @@ export default function App() {
   } else if (page === "editar-perfil" || page === "senha") {
     body = (
       <>
-        {title(page === "senha" ? "Alterar senha" : "Editar perfil")}
+        {title(
+          page !== "senha"
+            ? "Editar perfil"
+            : user!.hasPassword === false
+              ? "Criar senha"
+              : "Alterar senha",
+        )}
         <Form
           key={route}
           initial={page === "senha" ? {} : user!}

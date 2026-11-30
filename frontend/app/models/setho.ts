@@ -30,6 +30,10 @@ export interface Account {
   cpfMascarado?: string;
   /** Equipe SETHO: vê a "Área da equipe" (aprovar pedidos de selo). */
   isAdmin?: boolean;
+  /** false = conta criada pelo "Entrar com Google", ainda sem senha no SETHO. */
+  hasPassword?: boolean;
+  /** A conta tem uma conta Google ligada. */
+  google?: boolean;
 }
 
 export interface Organization {

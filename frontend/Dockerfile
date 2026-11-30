@@ -23,7 +23,10 @@ COPY . .
 # "argumento de build", e não uma variável de quando o contêiner roda.
 # É o endereço que o NAVEGADOR usa para chamar a API.
 ARG NEXT_PUBLIC_API_URL=http://localhost:5000
+# ID do cliente OAuth do Google (não é segredo). Vazio = sem "Entrar com Google".
+ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID=
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
+    NEXT_PUBLIC_GOOGLE_CLIENT_ID=$NEXT_PUBLIC_GOOGLE_CLIENT_ID \
     NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 

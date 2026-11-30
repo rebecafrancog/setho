@@ -71,7 +71,7 @@ def _anonimizar(user: User) -> None:
     user.email = f"excluida-{user.id}@setho.invalid"  # libera o e-mail original
     user.set_password(secrets.token_urlsafe(32))       # ninguém sabe essa senha
     user.city = ""
-    for campo in ("state", "cep", "phone", "photo", "cpf"):
+    for campo in ("state", "cep", "phone", "photo", "cpf", "google_sub"):
         setattr(user, campo, None)
     user.supporter = False
     user.is_admin = False

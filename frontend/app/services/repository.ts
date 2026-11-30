@@ -34,6 +34,8 @@ type ApiUser = {
   supporter?: boolean;
   cpfMascarado?: string | null;
   isAdmin?: boolean;
+  hasPassword?: boolean;
+  google?: boolean;
 };
 
 type ApiOrg = Omit<Organization, "id" | "user_id"> & {
@@ -75,6 +77,16 @@ type ApiNotification = {
 };
 
 type AuthPayload = { access_token: string; user: ApiUser };
+
+/**
+ * Primeiro acesso pelo Google: a conta ainda não existe no SETHO. A tela
+ * "Complete seu cadastro" usa a mesma credencial para criar a conta.
+ */
+export type GoogleSignup = { credential: string; name: string; email: string };
+
+type GooglePayload =
+  | AuthPayload
+  | { needs_registration: true; name: string; email: string };
 
 /** Por onde chega o código de recuperação de senha. */
 export type RecoveryChannel = "email" | "sms" | "whatsapp";
@@ -154,6 +166,8 @@ function mapUser(user: ApiUser, remember = true): Account {
     supporter: user.supporter === true,
     cpfMascarado: user.cpfMascarado ?? undefined,
     isAdmin: user.isAdmin === true,
+    hasPassword: user.hasPassword !== false,
+    google: user.google === true,
   };
 }
 
@@ -311,40 +325,68 @@ export const repository = {
     return mapUser(payload.user, remember);
   },
 
+  /**
+   * Entrar com Google. Devolve a conta (já logada) ou, no primeiro acesso,
+   * os dados para a tela "Complete seu cadastro".
+   */
+  async loginGoogle(
+    credential: string,
+    remember = true,
+  ): Promise<{ account: Account } | { signup: GoogleSignup }> {
+    const payload = await api<GooglePayload>("/auth/google", {
+      method: "POST",
+      body: JSON.stringify({ credential }),
+    });
+    if ("needs_registration" in payload)
+      return { signup: { credential, name: payload.name, email: payload.email } };
+    setToken(payload.access_token, remember);
+    return { account: mapUser(payload.user, remember) };
+  },
+
   async registerUser(
     values: {
       name: string;
-      email: string;
-      password: string;
+      /** Sem e-mail e senha quando o cadastro vem do Google. */
+      email?: string;
+      password?: string;
       city: string;
       state: string;
       cep: string;
       phone: string;
       /** CPF da pessoa voluntária (com ou sem máscara). */
       cpf: string;
+      /** Credencial do "Entrar com Google" (no lugar de e-mail e senha). */
+      googleCredential?: string;
     },
     remember = true,
   ) {
+    const { googleCredential, ...dados } = values;
     const payload = await api<AuthPayload>(
       "/auth/register",
       {
         method: "POST",
-        body: JSON.stringify({ ...values, role: "user" }),
+        body: JSON.stringify({
+          ...dados,
+          role: "user",
+          ...(googleCredential ? { google_credential: googleCredential } : {}),
+        }),
       },
     );
     setToken(payload.access_token, remember);
     return mapUser(payload.user, remember);
   },
 
-  async registerOng(values: OngSignup, remember = true) {
+  /** googleCredential: cadastro vindo do "Entrar com Google" (sem e-mail e senha). */
+  async registerOng(values: OngSignup, remember = true, googleCredential?: string) {
     const payload = await api<AuthPayload>(
       "/auth/register",
       {
         method: "POST",
         body: JSON.stringify({
           name: values.responsible,
-          email: values.email,
-          password: values.password,
+          ...(googleCredential
+            ? { google_credential: googleCredential }
+            : { email: values.email, password: values.password }),
           // Conferido já no cadastro da conta: se o CNPJ estiver em uso, a
           // conta nem é criada (não sobra conta de ONG pela metade).
           cnpj: values.cnpj,
@@ -506,10 +548,12 @@ export const repository = {
    * Voluntário: conta apagada. ONG: sai do catálogo e os dados são
    * anonimizados (ver backend/exclusao.py).
    */
-  async deleteAccount(password: string) {
+  async deleteAccount(password: string, googleCredential?: string) {
     const payload = await api<{ message: string }>("/auth/me", {
       method: "DELETE",
-      body: JSON.stringify({ password }),
+      body: JSON.stringify(
+        googleCredential ? { google_credential: googleCredential } : { password },
+      ),
     });
     clearToken(); // o token antigo já não vale mais no servidor
     return payload;

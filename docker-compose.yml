@@ -37,6 +37,9 @@ services:
       args:
         # Endereço que o NAVEGADOR usa para falar com a API.
         NEXT_PUBLIC_API_URL: http://localhost:5000
+        # "Entrar com Google": ID do cliente OAuth (público, não é segredo).
+        # A API lê o mesmo valor de GOOGLE_CLIENT_ID no backend/.env.
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: 505330450568-s5rd9jhrmdq2arda4qoq02t6030o78si.apps.googleusercontent.com
     ports:
       - "127.0.0.1:5173:5173"
     depends_on:

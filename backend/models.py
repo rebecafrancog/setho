@@ -25,7 +25,8 @@ class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(120), nullable=False)
     email = db.Column(db.String(120), unique=True, nullable=False)
-    password_hash = db.Column(db.String(255), nullable=False)
+    # Vazio nas contas criadas pelo "Entrar com Google" (sem senha no SETHO).
+    password_hash = db.Column(db.String(255), nullable=True)
     role = db.Column(db.String(20), nullable=False, default="user")
     city = db.Column(db.String(100), nullable=False)
     # Endereço e contato. Opcionais no banco porque contas antigas não têm;
@@ -49,11 +50,16 @@ class User(db.Model):
     # Equipe SETHO: pode aprovar pedidos de selo e dar/tirar o selo de qualquer
     # conta pela "Área da equipe". Só muda pelo comando `flask --app app admin`.
     is_admin = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    # Conta Google ligada a esta conta ("sub" do Google: não muda, mesmo se a
+    # pessoa trocar o e-mail do Google). Ver google_login.py.
+    google_sub = db.Column(db.String(255), unique=True, nullable=True)
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
 
     def check_password(self, password):
+        if not self.password_hash:
+            return False  # conta só com Google: não entra por senha
         return check_password_hash(self.password_hash, password)
 
     def to_dict(self):
@@ -70,6 +76,8 @@ class User(db.Model):
             "notifications": self.notifications_enabled,
             "supporter": bool(self.supporter),
             "isAdmin": bool(self.is_admin),
+            "hasPassword": bool(self.password_hash),
+            "google": bool(self.google_sub),
             # Só os 5 últimos números aparecem: "***.***.247-25".
             "cpfMascarado": f"***.***.{self.cpf[6:9]}-{self.cpf[9:]}" if self.cpf else None,
         }

@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 
 import limite_login
 from email_service import enviar_email
+from google_login import google_configurado, verificar_credencial
 from sms_service import celular, enviar_codigo_sms, sms_configurado
 from whatsapp_service import enviar_codigo_whatsapp, whatsapp_disponivel
 from validacao import cep, cnpj, cpf, uf, whatsapp
@@ -40,22 +41,29 @@ def email_valido(email: str) -> bool:
 @auth_bp.route("/auth/register", methods=["POST"])
 def register():
     data = request.get_json() or {}
-    required_fields = ["name", "email", "password", "city", "state", "cep", "phone", "role"]
+    # Cadastro pelo "Entrar com Google": no lugar de e-mail e senha vem a
+    # credencial do Google, e o e-mail é o que o Google confirmou.
+    google = verificar_credencial(data["google_credential"]) if data.get("google_credential") else None
+    required_fields = ["name", "city", "state", "cep", "phone", "role"]
+    if not google:
+        required_fields += ["email", "password"]
     if not all(field in data for field in required_fields):
         return jsonify({"error": "Campos obrigatórios ausentes"}), 400
 
     if data["role"] not in ["user", "ong"]:
         return jsonify({"error": "Papel inválido. Escolha 'user' ou 'ong'"}), 400
 
-    email = str(data["email"]).strip().lower()
+    email = google["email"] if google else str(data["email"]).strip().lower()
     if not email_valido(email):
         return jsonify({"error": "Informe um e-mail válido, como nome@exemplo.com"}), 400
-    if len(str(data["password"])) < SENHA_MINIMA:
+    if not google and len(str(data["password"])) < SENHA_MINIMA:
         return jsonify({"error": f"A senha precisa ter pelo menos {SENHA_MINIMA} caracteres"}), 400
     if not str(data["name"]).strip() or not str(data["city"]).strip():
         return jsonify({"error": "Preencha nome e cidade"}), 400
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "E-mail já cadastrado"}), 409
+    if google and User.query.filter_by(google_sub=google["sub"]).first():
+        return jsonify({"error": "Esta conta Google já está cadastrada. Use Entrar com Google."}), 409
 
     # Documento de cada tipo de conta: CPF para voluntário, CNPJ para ONG.
     # Os dois precisam ter os dígitos certos e não podem estar em uso.
@@ -83,7 +91,10 @@ def register():
         phone=whatsapp(data["phone"]),
         cpf=numero_cpf,
     )
-    user.set_password(data["password"])
+    if google:
+        user.google_sub = google["sub"]  # sem senha: entra pelo Google
+    else:
+        user.set_password(data["password"])
     db.session.add(user)
     try:
         db.session.commit()
@@ -120,6 +131,45 @@ def login():
     return jsonify({"access_token": make_token(user), "user": user.to_dict()}), 200
 
 
+@auth_bp.route("/auth/google/config", methods=["GET"])
+def google_config():
+    """Diz ao site se o botão "Entrar com Google" deve aparecer."""
+    return jsonify({"enabled": google_configurado()}), 200
+
+
+@auth_bp.route("/auth/google", methods=["POST"])
+def login_google():
+    """Entrar com Google.
+
+    - Conta Google já ligada a uma conta do SETHO: entra.
+    - Já existe conta com o mesmo e-mail (confirmado pelo Google): liga a
+      conta Google a ela e entra. Assim não nasce uma conta duplicada.
+    - Nenhuma conta: responde needs_registration, e o site mostra a tela
+      "Complete seu cadastro" (cidade, CPF/CNPJ etc.), que chama
+      /auth/register com a mesma credencial.
+    """
+    data = request.get_json(silent=True) or {}
+    google = verificar_credencial(data.get("credential"))
+
+    user = User.query.filter_by(google_sub=google["sub"]).first()
+    if not user:
+        user = User.query.filter_by(email=google["email"]).first()
+        if user:
+            if user.google_sub:
+                return jsonify({"error": "Esta conta do SETHO já está ligada a outra conta Google."}), 409
+            user.google_sub = google["sub"]
+            db.session.commit()
+    if not user:
+        return jsonify({
+            "needs_registration": True,
+            "name": google["name"],
+            "email": google["email"],
+        }), 200
+
+    limite_login.limpar(user.email, request.remote_addr or "?")
+    return jsonify({"access_token": make_token(user), "user": user.to_dict()}), 200
+
+
 @auth_bp.route("/auth/me", methods=["GET"])
 @jwt_required()
 def get_current_user():
@@ -138,8 +188,16 @@ def delete_account():
     deixou o computador aberto. Detalhes do que é apagado em exclusao.py.
     """
     user = current_user()
-    senha = str((request.get_json(silent=True) or {}).get("password") or "")
-    if not user or not user.check_password(senha):
+    data = request.get_json(silent=True) or {}
+    if not user:
+        return jsonify({"error": "Usuário não encontrado"}), 404
+    if data.get("google_credential") and user.google_sub:
+        # Conta com Google: confirma entrando de novo com a MESMA conta Google.
+        if verificar_credencial(data["google_credential"])["sub"] != user.google_sub:
+            return jsonify({"error": "Confirme com a mesma conta Google desta conta."}), 403
+    elif not user.check_password(str(data.get("password") or "")):
+        if not user.password_hash:
+            return jsonify({"error": "Confirme com a sua conta Google para excluir."}), 403
         return jsonify({"error": "Senha incorreta. Confira e tente de novo."}), 403
     excluir_conta(user)
     db.session.commit()

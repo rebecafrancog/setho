@@ -6,4 +6,6 @@ Flask-Cors
 python-dotenv
 psycopg[binary]
 google-genai
+google-auth
+requests
 gunicorn

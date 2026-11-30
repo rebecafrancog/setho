@@ -31,6 +31,8 @@ services:
         value: "1"
       - key: RUN_MIGRATIONS        # aplica as migrações a cada deploy
         value: "1"
+      - key: GOOGLE_CLIENT_ID      # Entrar com Google (não é segredo)
+        value: 505330450568-s5rd9jhrmdq2arda4qoq02t6030o78si.apps.googleusercontent.com
       - key: GEMINI_API_KEY        # Assistente de IA
         sync: false
       # Na nuvem, o Brevo (API por HTTPS) costuma funcionar melhor que o SMTP
