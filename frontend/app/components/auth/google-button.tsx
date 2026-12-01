@@ -71,6 +71,7 @@ export function GoogleButton({
   useEffect(() => {
     if (!CLIENT_ID) return;
     let ativo = true;
+    let observador: ResizeObserver | undefined;
     carregarGoogle()
       .then((google) => {
         const elemento = lugar.current;
@@ -90,15 +91,26 @@ export function GoogleButton({
             }
           },
         });
-        google.renderButton(elemento, {
-          type: "standard",
-          theme: "outline",
-          size: "large",
-          shape: "pill",
-          text,
-          locale: "pt-BR",
-          width: Math.max(200, Math.min(elemento.offsetWidth || 320, 400)),
-        });
+        // O Google só aceita largura em pixels (de 200 a 400). Para acompanhar
+        // a tela, o botão é desenhado de novo sempre que o espaço muda de largura.
+        let larguraAtual = 0;
+        const desenhar = () => {
+          const largura = Math.max(200, Math.min(elemento.offsetWidth || 320, 400));
+          if (largura === larguraAtual) return; // mesma largura: não redesenha
+          larguraAtual = largura;
+          google.renderButton(elemento, {
+            type: "standard",
+            theme: "outline",
+            size: "large",
+            shape: "pill",
+            text,
+            locale: "pt-BR",
+            width: largura,
+          });
+        };
+        desenhar();
+        observador = new ResizeObserver(desenhar);
+        observador.observe(elemento);
       })
       .catch(() => {
         if (ativo)
@@ -106,6 +118,7 @@ export function GoogleButton({
       });
     return () => {
       ativo = false;
+      observador?.disconnect(); // para de observar quando o botão sai da tela
     };
   }, [text]);
 
