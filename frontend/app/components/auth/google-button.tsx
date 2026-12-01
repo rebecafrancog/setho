@@ -95,7 +95,12 @@ export function GoogleButton({
         // a tela, o botão é desenhado de novo sempre que o espaço muda de largura.
         let larguraAtual = 0;
         const desenhar = () => {
-          const largura = Math.max(200, Math.min(elemento.offsetWidth || 320, 400));
+          const espaco = elemento.offsetWidth || 320;
+          // Abaixo de 200px o Google não desenha: usa 200 e diminui com zoom.
+          // O zoom (transform) não muda o tamanho medido, então não gera um ciclo.
+          elemento.style.transform =
+            espaco < 200 ? `scale(${espaco / 200})` : "";
+          const largura = Math.max(200, Math.min(espaco, 400));
           if (largura === larguraAtual) return; // mesma largura: não redesenha
           larguraAtual = largura;
           google.renderButton(elemento, {

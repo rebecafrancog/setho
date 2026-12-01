@@ -746,6 +746,9 @@ button[aria-busy="true"] {
 
 .google-login {
     display: grid;
+    /* minmax(0, 1fr): a coluna segue a largura da tela, não a do botão.
+       Sem isso, o botão do Google "segura" a coluna e nunca encolhe. */
+    grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     gap: 8px;
     margin: 0 0 14px
@@ -753,6 +756,8 @@ button[aria-busy="true"] {
 
 .google-login-button {
     width: 100%;
+    min-width: 0;
+    transform-origin: center top; /* o zoom (telas estreitas) encolhe para o centro */
     max-width: 400px;
     min-height: 44px;
     display: flex;
