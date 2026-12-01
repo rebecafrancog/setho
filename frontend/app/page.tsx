@@ -1412,7 +1412,7 @@ export default function App() {
   } else if (page === "cadastro-ong") {
     const fields = [
       [
-        field("name", "Nome da ONG"),
+        field("name", "Nome da ONG", "nome-ong"),
         field("cnpj", "CNPJ", "cnpj"),
         { key: "category", label: "Área de atuação", options: categories },
         field("institutionEmail", "E-mail institucional", "email"),
@@ -2166,7 +2166,7 @@ export default function App() {
             ) && <FieldAssistant campo={f.key} texto={valor} onUse={alterar} />
           }
           fields={[
-            field("name", "Nome da ONG"),
+            field("name", "Nome da ONG", "nome-ong"),
             field("phone", "WhatsApp para contato", "tel"),
             field("pixKey", "Chave Pix para receber doações", "text", true),
             field("cep", "CEP", "cep"),

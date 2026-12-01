@@ -59,6 +59,10 @@ const REGRAS_SENHA: { texto: string; ok: (s: string) => boolean }[] = [
 const NOME_PERMITIDO = /^[\p{L}\s'’.-]+$/u;
 const nomeValido = (v: string) =>
   NOME_PERMITIDO.test(v.trim()) && (v.match(/\p{L}/gu) ?? []).length >= 2;
+/** Nome da ONG (campo do tipo 'nome-ong'): sem números, com pelo menos 2 letras. */
+const nomeOngValido = (v: string) =>
+  !/\p{N}/u.test(v) && (v.match(/\p{L}/gu) ?? []).length >= 2;
+const semNumeros = (tipo?: string) => tipo === "nome" || tipo === "nome-ong";
 import { errorMessage } from "./utils/errors";
 import { Spinner } from "@/components/ui/spinner";
 import { SlowHint } from "./components/common/slow-hint";
@@ -291,6 +295,10 @@ export function Form({
             setError(documento.erro);
             return;
           }
+          if (f.type === "nome-ong" && valor && !nomeOngValido(valor)) {
+            setError(`${f.label}: não use números e informe pelo menos 2 letras.`);
+            return;
+          }
           if (f.type === "nome" && valor && !nomeValido(valor)) {
             setError(
               `${f.label}: use apenas letras, sem números ou símbolos.`,
@@ -383,7 +391,7 @@ export function Form({
                     type={
                       (f.type === "password" && visible[f.key]) ||
                       DOCUMENTOS[f.type ?? ""] ||
-                      f.type === "nome"
+                      semNumeros(f.type)
                         ? "text"
                         : f.type || "text"
                     }
@@ -402,7 +410,7 @@ export function Form({
                           ? formatarTelefone(e.target.value)
                           : DOCUMENTOS[f.type ?? ""]
                             ? DOCUMENTOS[f.type ?? ""].formatar(e.target.value)
-                            : f.type === "nome"
+                            : semNumeros(f.type)
                               ? e.target.value.replace(/\p{N}/gu, "")
                               : e.target.value,
                       )
@@ -430,7 +438,9 @@ export function Form({
                             ? "tel"
                             : f.type === "nome"
                               ? "name"
-                              : undefined
+                              : f.type === "nome-ong"
+                                ? "organization"
+                                : undefined
                     }
                   />
                   {f.type === "password" && (

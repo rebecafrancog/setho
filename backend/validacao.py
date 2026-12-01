@@ -225,3 +225,20 @@ def senha_forte(valor) -> str:
     if len(senha) > SENHA_MAXIMA:
         raise DadoInvalido(f"A senha pode ter no máximo {SENHA_MAXIMA} caracteres.")
     return senha
+
+
+NOME_ONG_MAXIMO = 150
+
+
+def nome_organizacao(valor) -> str:
+    """Nome da ONG: sem números, com pelo menos 2 letras."""
+    nome = " ".join(str(valor or "").split())
+    if not nome:
+        raise DadoInvalido("Preencha o nome da ONG.")
+    if len(nome) > NOME_ONG_MAXIMO:
+        raise DadoInvalido(f"O nome da ONG pode ter no máximo {NOME_ONG_MAXIMO} caracteres.")
+    if any(c.isdigit() for c in nome):
+        raise DadoInvalido("O nome da ONG não pode ter números.")
+    if sum(c.isalpha() for c in nome) < 2:
+        raise DadoInvalido("Informe um nome da ONG com pelo menos 2 letras.")
+    return nome

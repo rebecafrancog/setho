@@ -11,6 +11,7 @@ from validacao import (
     cnpj,
     data_de_termino,
     data_futura,
+    nome_organizacao,
     so_numeros,
     status_vaga,
     uf,
@@ -43,7 +44,7 @@ def setup_ong_profile():
 
     org = Organization(
         user_id=identity["id"],
-        name=data.get("name"),
+        name=nome_organizacao(data.get("name")),
         city=data.get("city"),
         district=data.get("district"),
         category=data.get("category"),
@@ -86,7 +87,9 @@ def update_ong_profile():
         return jsonify({"error": "Cadastre os dados da sua ONG"}), 404
 
     data = request.get_json() or {}
-    for field in ["name", "city", "district", "category", "description", "mission", "history", "cover", "address"]:
+    if "name" in data and data["name"] != org.name:
+        org.name = nome_organizacao(data["name"])
+    for field in ["city", "district", "category", "description", "mission", "history", "cover", "address"]:
         if field in data:
             setattr(org, field, data[field])
     if "cnpj" in data and so_numeros(data["cnpj"]) != so_numeros(org.cnpj):
