@@ -78,7 +78,12 @@ import { AppShell } from "./components/layout/app-shell";
 import { WritingAssistant } from "./components/ai/writing-assistant";
 import { FieldAssistant } from "./components/ai/field-assistant";
 import { PasswordRecovery } from "./components/auth/password-recovery";
-import { ESTADOS, formatarTelefone, linkWhatsApp } from "./utils/brasil";
+import {
+  ESTADOS,
+  buscarCidades,
+  formatarTelefone,
+  linkWhatsApp,
+} from "./utils/brasil";
 /** Ícone, texto e rota: itens de menus e atalhos. */
 type IconLink = [Icon: LucideIcon, text: string, route: string];
 type ItemType = "needs" | "projects" | "opportunities";
@@ -100,6 +105,11 @@ export default function App() {
     [uf, setUf] = useState(""),
     [city, setCity] = useState("all"),
     [district, setDistrict] = useState("all"),
+    // Cidades do IBGE e o estado a que elas pertencem.
+    [cidadesDoEstado, setCidadesDoEstado] = useState({
+      uf: "",
+      lista: [] as string[],
+    }),
     [cat, setCat] = useState("all"),
     [day, setDay] = useState(""),
     [amount, setAmount] = useState("50"),
@@ -206,6 +216,18 @@ export default function App() {
       ? user.state
       : "all";
   const ufAtivo = uf || ufDaPessoa;
+  // Cidades do IBGE do estado escolhido. Em "Todo o Brasil" não busca:
+  // seriam 5.570 cidades numa lista só.
+  useEffect(() => {
+    if (ufAtivo === "all") return;
+    let atual = true; // ignora a resposta se a pessoa trocar de estado antes
+    buscarCidades(ufAtivo)
+      .then((lista) => atual && setCidadesDoEstado({ uf: ufAtivo, lista }))
+      .catch(() => {}); // IBGE fora: fica só com as cidades das ONGs
+    return () => {
+      atual = false;
+    };
+  }, [ufAtivo]);
   const nomeDoEstado = (sigla: string) =>
     ESTADOS.find((e) => e.sigla === sigla)?.nome || sigla;
   const org = db.orgs.find((o) => o.id === id),
@@ -421,11 +443,7 @@ export default function App() {
           }}
           options={[
             { value: "all", label: "Todo o Brasil" },
-            ...Array.from(
-              new Set(db.orgs.map((o) => o.state).filter((s) => !!s)),
-            )
-              .sort()
-              .map((s) => ({ value: s!, label: nomeDoEstado(s!) })),
+            ...ESTADOS.map((e) => ({ value: e.sigla, label: e.nome })),
           ]}
         />
         <Choice
@@ -437,12 +455,16 @@ export default function App() {
           }}
           options={[
             { value: "all", label: "Cidade" },
+            // Cidades do IBGE + cidades das ONGs (o Set tira as repetidas).
             ...Array.from(
-              new Set(
-                db.orgs
+              new Set([
+                // Só usa a lista se ela for do estado escolhido agora.
+                ...(cidadesDoEstado.uf === ufAtivo ? cidadesDoEstado.lista : []),
+                ...db.orgs
                   .filter((o) => ufAtivo === "all" || o.state === ufAtivo)
-                  .map((o) => o.city),
-              ),
+                  .map((o) => o.city)
+                  .filter((c) => !!c),
+              ]),
             ).sort((a, b) => a.localeCompare(b, "pt-BR")),
           ]}
         />

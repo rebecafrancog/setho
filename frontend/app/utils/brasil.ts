@@ -105,6 +105,31 @@ export function linkWhatsApp(telefone: unknown, mensagem?: string) {
   return `https://wa.me/55${d}${texto}`;
 }
 
+/**
+ * Cidades de um estado, na API pública do IBGE
+ * (https://servicodados.ibge.gov.br/api/docs/localidades).
+ * Guarda a resposta de cada estado em memória: trocar de estado e voltar
+ * não chama a API de novo.
+ */
+const cidadesPorUf = new Map<string, Promise<string[]>>();
+
+export function buscarCidades(uf: string): Promise<string[]> {
+  if (!cidadesPorUf.has(uf)) {
+    const pedido = fetch(
+      `https://servicodados.ibge.gov.br/api/v1/localidades/estados/${uf}/municipios`,
+    )
+      .then((resposta) => {
+        if (!resposta.ok) throw new Error("IBGE indisponível");
+        return resposta.json();
+      })
+      .then((municipios: { nome: string }[]) => municipios.map((m) => m.nome));
+    // Se der erro, esquece o pedido para tentar de novo na próxima vez.
+    pedido.catch(() => cidadesPorUf.delete(uf));
+    cidadesPorUf.set(uf, pedido);
+  }
+  return cidadesPorUf.get(uf)!;
+}
+
 export type EnderecoCep = {
   state: string;
   city: string;
