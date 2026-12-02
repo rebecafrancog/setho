@@ -16,7 +16,7 @@ from app import app as flask_app  # noqa: E402
 from models import db  # noqa: E402
 import seed  # noqa: E402
 import limite_login  # noqa: E402
-from rotas import ia_routes  # noqa: E402
+from rotas import auth_routes, ia_routes  # noqa: E402
 
 SENHA = "123456"
 
@@ -26,6 +26,7 @@ def app():
     flask_app.config["TESTING"] = True
     limite_login.limpar_tudo()
     ia_routes.limpar_limite_cadastro()
+    auth_routes.limpar_verificacoes()
     with flask_app.app_context():
         db.drop_all()
         db.create_all()

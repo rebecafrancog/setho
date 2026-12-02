@@ -4,6 +4,8 @@ import hashlib
 import hmac
 import re
 import secrets
+import threading
+import time
 from datetime import datetime, timedelta
 
 from flask import Blueprint, jsonify, request
@@ -16,7 +18,7 @@ from email_service import enviar_email
 from google_login import google_configurado, verificar_credencial
 from sms_service import celular, enviar_codigo_sms, sms_configurado
 from whatsapp_service import enviar_codigo_whatsapp, whatsapp_disponivel
-from validacao import cep, cnpj, cpf, nome_pessoa, senha_forte, uf, whatsapp
+from validacao import DadoInvalido, cep, cnpj, cpf, nome_pessoa, senha_forte, uf, whatsapp
 from authz import current_user, make_token
 from exclusao import excluir_conta
 from models import Favorite, Notification, Organization, PasswordResetToken, User, db
@@ -406,6 +408,67 @@ def remove_favorite(org_id):
         db.session.delete(favorite)
         db.session.commit()
     return jsonify({"message": "ONG removida dos favoritos"}), 200
+
+
+LIMITE_VERIFICACOES = 60          # consultas por endereço de internet...
+JANELA_VERIFICACOES = 10 * 60     # ...a cada 10 minutos
+_verificacoes: dict[str, list[float]] = {}
+_trava_verificacoes = threading.Lock()
+
+
+def _pode_verificar(ip: str) -> bool:
+    """Limita as consultas de "já existe conta?" para ninguém testar CPFs em massa."""
+    agora = time.time()
+    with _trava_verificacoes:
+        recentes = [t for t in _verificacoes.get(ip, []) if agora - t < JANELA_VERIFICACOES]
+        if len(recentes) >= LIMITE_VERIFICACOES:
+            _verificacoes[ip] = recentes
+            return False
+        recentes.append(agora)
+        _verificacoes[ip] = recentes
+        return True
+
+
+def limpar_verificacoes() -> None:
+    with _trava_verificacoes:
+        _verificacoes.clear()
+
+
+@auth_bp.route("/auth/verificar-cadastro", methods=["POST"])
+def verificar_cadastro():
+    """Validação durante o cadastro: o CPF, CNPJ ou e-mail é válido e está livre?
+
+    Responde {valido, disponivel, mensagem}. Sem login (a conta ainda não existe).
+    """
+    dados = request.get_json(silent=True) or {}
+    campo = str(dados.get("campo") or "")
+    valor = dados.get("valor")
+    if campo not in ("cpf", "cnpj", "email"):
+        return jsonify({"error": "Escolha cpf, cnpj ou email."}), 400
+    if not _pode_verificar(request.remote_addr or "?"):
+        return jsonify({"error": "Muitas verificações seguidas. Aguarde alguns minutos."}), 429
+
+    def resposta(valido, disponivel, mensagem):
+        return jsonify({"valido": valido, "disponivel": disponivel, "mensagem": mensagem}), 200
+
+    if campo == "email":
+        email = str(valor or "").strip().lower()
+        if not email_valido(email):
+            return resposta(False, None, "Informe um e-mail válido, como nome@exemplo.com")
+        if User.query.filter_by(email=email).first():
+            return resposta(True, False, "Este e-mail já tem uma conta no SETHO.")
+        return resposta(True, True, "E-mail válido e disponível.")
+    try:
+        numero = cpf(valor) if campo == "cpf" else cnpj(valor)
+    except DadoInvalido as erro:
+        return resposta(False, None, str(erro))
+    if campo == "cpf":
+        if User.query.filter_by(cpf=numero).first():
+            return resposta(True, False, "Este CPF já tem uma conta no SETHO.")
+        return resposta(True, True, "CPF válido e disponível.")
+    if Organization.query.filter_by(cnpj=numero).first():
+        return resposta(True, False, "Este CNPJ já está cadastrado no SETHO.")
+    return resposta(True, True, "CNPJ válido e disponível.")
 
 
 @auth_bp.route("/auth/cnpj-disponivel", methods=["POST"])

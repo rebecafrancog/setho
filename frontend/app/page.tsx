@@ -1315,6 +1315,7 @@ export default function App() {
         <Form
           key={route + "-google"}
           submit="Concluir cadastro"
+          verificar={["cpf"]}
           busyText="Criando sua conta…"
           initial={{ name: googleSignup.name }}
           fields={[
@@ -1367,6 +1368,7 @@ export default function App() {
         <Form
           key={route}
           submit="Criar conta"
+          verificar={["cpf", "email"]}
           busyText="Criando sua conta…"
           fields={[
             field("name", "Nome", "nome"),
@@ -1518,6 +1520,7 @@ export default function App() {
         )}
         <Form
           key={step + (googleSignup ? "-google" : "")}
+          verificar={["cnpj", "email"]}
           fields={fields[step - 1]}
           initial={
             googleSignup && !draft.responsible

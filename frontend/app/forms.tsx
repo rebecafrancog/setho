@@ -1,6 +1,6 @@
 "use client";
-import { Fragment, useRef, useState, type ReactNode } from "react";
-import { Check, Circle, Eye, EyeOff } from "lucide-react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Check, Circle, CircleX, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import {
   Select,
   SelectTrigger,
@@ -69,6 +69,11 @@ import { mascaraReais, reaisParaMascara, valorDoTexto } from "./utilitarios/form
 /** Valor em reais (campo do tipo 'valor', ex.: meta de uma necessidade): só números e vírgula. */
 const DIGITOS_DO_VALOR = 11; // até R$ 999.999.999,99
 import { errorMessage } from "./utilitarios/errors";
+import { api } from "./servicos/api";
+
+/** Resultado da verificação de CPF, CNPJ ou e-mail durante o cadastro. */
+type Checagem = { estado: "ok" | "erro" | "verificando"; texto: string };
+const EMAIL_OK = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
 import { Spinner } from "@/components/ui/spinner";
 import { SlowHint } from "./componentes/comum/slow-hint";
 
@@ -231,6 +236,7 @@ export function Form({
   onSubmit,
   beforeSubmit,
   below,
+  verificar = [],
 }: {
   fields: FormField[];
   /** Valores iniciais (ex.: os dados atuais da conta ou da ONG). */
@@ -245,6 +251,11 @@ export function Form({
     value: string,
     change: (value: string) => void,
   ) => ReactNode;
+  /**
+   * Campos (chaves) de CPF, CNPJ ou e-mail que o cadastro confere enquanto a
+   * pessoa digita: formato na hora e "já existe conta?" na API.
+   */
+  verificar?: string[];
 }) {
   const [values, setValues] = useState<FormValues>(() => {
       const start: FormValues = {
@@ -270,7 +281,57 @@ export function Form({
     }),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [visible, setVisible] = useState<Record<string, boolean>>({});
+    [visible, setVisible] = useState<Record<string, boolean>>({}),
+    [checagem, setChecagem] = useState<Record<string, Checagem>>({});
+  const espera = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const ultima = useRef<Record<string, string>>({});
+  useEffect(() => {
+    const timers = espera.current;
+    return () => Object.values(timers).forEach(clearTimeout);
+  }, []);
+  const marcar = (k: string, c: Checagem | null) =>
+    setChecagem((s) => {
+      const novo = { ...s };
+      if (c) novo[k] = c;
+      else delete novo[k];
+      return novo;
+    });
+  /** CPF/CNPJ: dígitos na hora; e-mail: formato. Depois pergunta à API se já existe conta. */
+  const checar = (f: FormField, valor: string) => {
+    if (!verificar.includes(f.key)) return;
+    const campo = f.type === "cpf" || f.type === "cnpj" ? f.type : f.type === "email" ? "email" : "";
+    if (!campo) return;
+    clearTimeout(espera.current[f.key]);
+    ultima.current[f.key] = valor;
+    const digitos = valor.replace(/\D/g, "");
+    const completo = campo === "cpf" ? 11 : 14;
+    if (!valor.trim() || (campo !== "email" && digitos.length < completo)) {
+      marcar(f.key, null); // ainda digitando
+      return;
+    }
+    const documento = DOCUMENTOS[campo];
+    if (documento && !documento.valido(valor)) {
+      marcar(f.key, { estado: "erro", texto: documento.erro });
+      return;
+    }
+    espera.current[f.key] = setTimeout(async () => {
+      if (campo === "email" && !EMAIL_OK.test(valor.trim())) {
+        marcar(f.key, { estado: "erro", texto: "Informe um e-mail válido, como nome@exemplo.com" });
+        return;
+      }
+      marcar(f.key, { estado: "verificando", texto: "Verificando…" });
+      try {
+        const r = await api<{ valido: boolean; disponivel: boolean | null; mensagem: string }>(
+          "/auth/verificar-cadastro",
+          { method: "POST", body: JSON.stringify({ campo, valor }) },
+        );
+        if (ultima.current[f.key] !== valor) return; // a pessoa já mudou o texto
+        marcar(f.key, { estado: r.valido && r.disponivel ? "ok" : "erro", texto: r.mensagem });
+      } catch {
+        if (ultima.current[f.key] === valor) marcar(f.key, null); // sem conexão: a API confere ao enviar
+      }
+    }, campo === "email" ? 700 : 400);
+  };
   const newPassword = fields.some((f) => f.key === "confirm");
   const change = (k: string, v: string) =>
     setValues((s) => ({ ...s, [k]: v }));
@@ -291,6 +352,11 @@ export function Form({
         ) as FormValues;
         const { confirm, ...submitted }: FormValues = { ...values, ...typed };
         setError("");
+        const comErro = Object.values(checagem).find((c) => c.estado === "erro");
+        if (comErro) {
+          setError(comErro.texto);
+          return;
+        }
         if (confirm !== undefined && submitted.password !== confirm) {
           setError("As senhas precisam ser iguais.");
           return;
@@ -408,9 +474,19 @@ export function Form({
                   }}
                 />
               ) : (
-                <div className="input-wrap">
+                <div
+                  className={
+                    "input-wrap" +
+                    (checagem[f.key]?.estado === "ok"
+                      ? " campo-ok"
+                      : checagem[f.key]?.estado === "erro"
+                        ? " campo-erro"
+                        : "")
+                  }
+                >
                   <input
                     name={f.key}
+                    aria-invalid={checagem[f.key]?.estado === "erro" || undefined}
                     type={
                       (f.type === "password" && visible[f.key]) ||
                       DOCUMENTOS[f.type ?? ""] ||
@@ -428,9 +504,8 @@ export function Form({
                         : undefined
                     }
                     value={values[f.key] || ""}
-                    onChange={(e) =>
-                      change(
-                        f.key,
+                    onChange={(e) => {
+                      const novo =
                         f.type === "tel"
                           ? formatarTelefone(e.target.value)
                           : DOCUMENTOS[f.type ?? ""]
@@ -441,9 +516,10 @@ export function Form({
                                 ? e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 5)
                                 : f.type === "valor"
                                   ? mascaraReais(e.target.value, DIGITOS_DO_VALOR)
-                                  : e.target.value,
-                      )
-                    }
+                                  : e.target.value;
+                      change(f.key, novo);
+                      checar(f, novo);
+                    }}
                     inputMode={
                       f.type === "tel"
                         ? "tel"
@@ -500,6 +576,18 @@ export function Form({
                 </div>
               )}
             </label>
+            {checagem[f.key] && (
+              <small className={"field-check " + checagem[f.key].estado} role="status">
+                {checagem[f.key].estado === "ok" ? (
+                  <Check size={14} aria-hidden="true" />
+                ) : checagem[f.key].estado === "erro" ? (
+                  <CircleX size={14} aria-hidden="true" />
+                ) : (
+                  <LoaderCircle size={14} aria-hidden="true" className="girando" />
+                )}
+                {checagem[f.key].texto}
+              </small>
+            )}
             {newPassword && f.key === "password" && (
               <ul className="password-rules" aria-label="Requisitos da senha">
                 {REGRAS_SENHA.map((r) => {

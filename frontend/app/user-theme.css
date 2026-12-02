@@ -1581,3 +1581,52 @@ button[aria-busy="true"] {
 .team-badge svg {
     flex: none
 }
+
+/* Cadastro: CPF, CNPJ e e-mail conferidos enquanto a pessoa digita. */
+.input-wrap.campo-ok input {
+    border-color: #1a7f4b;
+    box-shadow: 0 0 0 1px #1a7f4b
+}
+
+.input-wrap.campo-erro input {
+    border-color: #c62828;
+    box-shadow: 0 0 0 1px #c62828
+}
+
+.field-check {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: -6px 0 10px;
+    font-size: 12px;
+    font-weight: 600
+}
+
+.field-check.ok {
+    color: #1a7f4b
+}
+
+.field-check.erro {
+    color: #c62828
+}
+
+.field-check.verificando {
+    color: #6b7280;
+    font-weight: 400
+}
+
+.field-check .girando {
+    animation: girar 0.9s linear infinite
+}
+
+@keyframes girar {
+    to {
+        transform: rotate(360deg)
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .field-check .girando {
+        animation: none
+    }
+}
