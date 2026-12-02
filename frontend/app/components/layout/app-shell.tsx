@@ -81,7 +81,7 @@ export function AppShell({user, admin, ready, route, notifications, children}: A
         {children}
         <footer>
           <span>SETHO · juntos por um futuro melhor · <a href="/privacidade">Política de Privacidade</a></span>
-          {showSupport(route) && <p className="footer-support">
+          {showSupport(route) && !user?.isAdmin && <p className="footer-support">
             O SETHO é mantido por estudantes. Gostou?{' '}
             <a href="#/apoiar">Seja Apoiador SETHO</a>.
             {' '}O apoio vai para a manutenção da plataforma, não para as ONGs.

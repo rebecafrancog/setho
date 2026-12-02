@@ -67,6 +67,7 @@ import {
   DonationHistoryCard,
   NoticeCard,
   SupporterBadge,
+  TeamBadge,
   donationCode,
   periodoDaVaga,
   type StatItem,
@@ -1850,7 +1851,8 @@ export default function App() {
           [Sprout, "Meus voluntariados", "meus-voluntariados"],
           [Building2, "ONGs apoiadas", "apoiadas"],
         ];
-    if (!user!.supporter)
+    // A equipe SETHO não vê o convite para apoiar: ela já tem os selos.
+    if (!user!.supporter && !user!.isAdmin)
       rows.push([BadgeCheck, "Seja Apoiador SETHO", "apoiar"]);
     if (user!.isAdmin)
       rows.push([ShieldCheck, "Área da equipe SETHO", "admin"]);
@@ -1873,7 +1875,10 @@ export default function App() {
             </a>
           </div>
           <h2>{user!.name}</h2>
-          <SupporterBadge on={user!.supporter} />
+          <div className="profile-badges">
+            <SupporterBadge on={user!.supporter || user!.isAdmin} />
+            <TeamBadge on={user!.isAdmin} />
+          </div>
           <p>
             {user!.email}
             <br />

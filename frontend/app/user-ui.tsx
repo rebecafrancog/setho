@@ -7,6 +7,7 @@ import {
   HandHeart,
   ChevronRight,
   Leaf,
+  ShieldCheck,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -42,6 +43,15 @@ export function SupporterBadge({ on }: { on?: boolean }) {
     >
       <BadgeCheck size={13} aria-hidden="true" />
       Apoiador SETHO
+    </span>
+  ) : null;
+}
+/** Selo da equipe que administra o SETHO (aparece no perfil das contas admin). */
+export function TeamBadge({ on }: { on?: boolean }) {
+  return on ? (
+    <span className="team-badge" title="Faz parte da equipe que administra o SETHO">
+      <ShieldCheck size={13} aria-hidden="true" />
+      Admin SETHO
     </span>
   ) : null;
 }
