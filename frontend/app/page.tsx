@@ -52,10 +52,8 @@ import { donationStatusLabel, isConfirmed } from "./models/setho";
 import { errorMessage } from "./utils/errors";
 import { pixCopiaECola, tipoDaChavePix, erroNaChavePix } from "./utils/pix";
 import { PixQrCode } from "./components/pix/pix-qr-code";
-import { SlowHint } from "./components/common/slow-hint";
 import { SupporterPage } from "./components/apoio/supporter-page";
 import { AdminPanel } from "./components/admin/admin-panel";
-import { Spinner } from "@/components/ui/spinner";
 import type { GoogleSignup, OngSignup } from "./services/repository";
 import { GoogleButton } from "./components/auth/google-button";
 import { accountHome, allowedAccountRoute } from "./auth";
@@ -121,7 +119,6 @@ export default function App() {
     [noticeType, setNoticeType] = useState("all"),
     [remember, setRemember] = useState(true),
     [checkout, setCheckout] = useState<PendingDonation | null>(null),
-    [demoBusy, setDemoBusy] = useState<"" | "user" | "ong">(""),
     [googleSignup, setGoogleSignup] = useState<GoogleSignup | null>(null),
     [completedDonation, setCompletedDonation] = useState<Donation | null>(
       null,
@@ -305,25 +302,6 @@ export default function App() {
     await refresh();
     toast.success("Sua conta foi excluída. Obrigado por ter feito parte do SETHO.");
     go("");
-  };
-  const demo = async (role: "user" | "ong") => {
-    if (demoBusy) return;
-    setDemoBusy(role);
-    try {
-      const account = await repository.login(
-        role === "ong" ? "ong@setho.com" : "usuario@setho.com",
-        "123456",
-        remember,
-      );
-      await finishLogin(account);
-    } catch (e) {
-      toast.error(
-        errorMessage(e, "Não foi possível entrar.") +
-          " Rode python seed.py no backend para criar as contas de demonstração.",
-      );
-    } finally {
-      setDemoBusy("");
-    }
   };
   const stats = (items: StatItem[]) => (
     <div className="stats">
@@ -1324,37 +1302,6 @@ export default function App() {
             {link("cadastro-ong", "Cadastrar minha ONG", "text-link")}
           </>
         )}
-        <details className="demo-access">
-          <summary>Conhecer com uma conta de demonstração</summary>
-          <p>
-            {perfil !== "ong" && <>Voluntário: usuario@setho.com<br /></>}
-            {perfil !== "user" && <>ONG: ong@setho.com<br /></>}
-            Senha: 123456
-          </p>
-          {perfil !== "ong" && (
-            <button
-              className="secondary"
-              disabled={!!demoBusy}
-              aria-busy={demoBusy === "user"}
-              onClick={() => demo("user")}
-            >
-              {demoBusy === "user" && <Spinner aria-hidden="true" />}
-              {demoBusy === "user" ? "Entrando…" : "Explorar como voluntário"}
-            </button>
-          )}
-          {perfil !== "user" && (
-            <button
-              className="secondary"
-              disabled={!!demoBusy}
-              aria-busy={demoBusy === "ong"}
-              onClick={() => demo("ong")}
-            >
-              {demoBusy === "ong" && <Spinner aria-hidden="true" />}
-              {demoBusy === "ong" ? "Entrando…" : "Explorar como ONG"}
-            </button>
-          )}
-          {demoBusy && <SlowHint />}
-        </details>
       </>
     );
   } else if (page === "cadastro" && googleSignup) {

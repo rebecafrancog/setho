@@ -764,16 +764,6 @@ button[aria-busy="true"] {
     justify-content: center
 }
 
-.demo-access {
-    font-size: 12px;
-    margin: 24px 0;
-    cursor: pointer
-}
-
-.demo-access p {
-    font-size: 12px
-}
-
 .user-look .auth-logo {
     width: 155px;
     height: 150px;
