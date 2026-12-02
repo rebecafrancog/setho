@@ -16,7 +16,7 @@ def verificar(client, campo, valor):
 
 def test_cpf_valido_e_livre(client):
     d = verificar(client, "cpf", novo_cpf())
-    assert d == {"valido": True, "disponivel": True, "mensagem": "CPF válido e disponível."}
+    assert d == {"valido": True, "disponivel": True, "mensagem": "CPF válido e disponível.", "sugestao": None}
 
 
 @pytest.mark.parametrize("cpf", ["111.111.111-11", "529.982.247-24", "123"])

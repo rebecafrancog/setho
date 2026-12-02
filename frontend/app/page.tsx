@@ -56,6 +56,10 @@ import { SupporterPage } from "./componentes/apoio/supporter-page";
 import { AdminPanel } from "./componentes/admin/admin-panel";
 import type { GoogleSignup, OngSignup } from "./servicos/repository";
 import { GoogleButton } from "./componentes/autenticacao/google-button";
+import {
+  ConfirmarEmail,
+  type ConfirmacaoPendente,
+} from "./componentes/autenticacao/confirmar-email";
 import { accountHome, allowedAccountRoute } from "./auth";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -121,6 +125,9 @@ export default function App() {
     [remember, setRemember] = useState(true),
     [checkout, setCheckout] = useState<PendingDonation | null>(null),
     [googleSignup, setGoogleSignup] = useState<GoogleSignup | null>(null),
+    // Cadastro aguardando o código enviado ao e-mail (e os dados já digitados).
+    [confirmacaoEmail, setConfirmacaoEmail] = useState<ConfirmacaoPendente | null>(null),
+    [rascunhoCadastro, setRascunhoCadastro] = useState<Record<string, string>>({}),
     [completedDonation, setCompletedDonation] = useState<Donation | null>(
       null,
     );
@@ -1305,6 +1312,20 @@ export default function App() {
         )}
       </>
     );
+  } else if ((page === "cadastro" || page === "cadastro-ong") && confirmacaoEmail) {
+    body = (
+      <>
+        {title(
+          "Confirme seu e-mail",
+          "Falta só um passo para criar a conta.",
+        )}
+        <ConfirmarEmail
+          key={confirmacaoEmail.email}
+          pendente={confirmacaoEmail}
+          onVoltar={() => setConfirmacaoEmail(null)}
+        />
+      </>
+    );
   } else if (page === "cadastro" && googleSignup) {
     body = (
       <>
@@ -1381,21 +1402,35 @@ export default function App() {
             field("password", "Senha", "password"),
             field("confirm", "Confirmar senha", "password"),
           ]}
+          initial={rascunhoCadastro}
           onSubmit={async (v) => {
-            const account = await repository.registerUser(
-              {
-                name: v.name,
-                email: v.email,
-                password: v.password,
-                city: v.city,
-                state: v.state,
-                cep: v.cep,
-                phone: v.phone,
-                cpf: v.cpf,
+            // Antes de criar a conta, confirma o e-mail com um código.
+            const { ticket } = await repository.pedirCodigoCadastro(v.email);
+            setRascunhoCadastro({ ...v, confirm: v.password });
+            setConfirmacaoEmail({
+              email: v.email.trim().toLowerCase(),
+              ticket,
+              concluir: async (codigo, ticketAtual) => {
+                const account = await repository.registerUser(
+                  {
+                    name: v.name,
+                    email: v.email,
+                    password: v.password,
+                    city: v.city,
+                    state: v.state,
+                    cep: v.cep,
+                    phone: v.phone,
+                    cpf: v.cpf,
+                    codigo,
+                    ticket: ticketAtual,
+                  },
+                  remember,
+                );
+                setConfirmacaoEmail(null);
+                setRascunhoCadastro({});
+                await finishLogin(account);
               },
-              remember,
-            );
-            await finishLogin(account);
+            });
           }}
         />
         <p className="note">
@@ -1560,16 +1595,29 @@ export default function App() {
               window.scrollTo(0, 0);
               return;
             }
-            await repository.registerOng(
-              next as OngSignup,
-              remember,
-              googleSignup?.credential,
-            );
-            setGoogleSignup(null);
-            await refresh();
-            setStep(1);
-            setDraft({});
-            go("sucesso/ong");
+            const concluirOng = async (confirmacao?: { codigo: string; ticket: string }) => {
+              await repository.registerOng(
+                next as OngSignup,
+                remember,
+                googleSignup?.credential,
+                confirmacao,
+              );
+              setGoogleSignup(null);
+              setConfirmacaoEmail(null);
+              await refresh();
+              setStep(1);
+              setDraft({});
+              go("sucesso/ong");
+            };
+            // Pelo Google o e-mail já é confirmado; senão, pede o código.
+            if (googleSignup) return concluirOng();
+            const email = String(next.email ?? "");
+            const { ticket } = await repository.pedirCodigoCadastro(email);
+            setConfirmacaoEmail({
+              email: email.trim().toLowerCase(),
+              ticket,
+              concluir: (codigo, ticketAtual) => concluirOng({ codigo, ticket: ticketAtual }),
+            });
           }}
         />
         {step === 4 && (

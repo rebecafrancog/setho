@@ -334,6 +334,9 @@ export const repository = {
       cpf: string;
       /** Credencial do "Entrar com Google" (no lugar de e-mail e senha). */
       googleCredential?: string;
+      /** Confirmação do e-mail: código digitado e ticket recebido em pedirCodigoCadastro. */
+      codigo?: string;
+      ticket?: string;
     },
     remember = true,
   ) {
@@ -354,7 +357,12 @@ export const repository = {
   },
 
   /** googleCredential: cadastro vindo do "Entrar com Google" (sem e-mail e senha). */
-  async registerOng(values: OngSignup, remember = true, googleCredential?: string) {
+  async registerOng(
+    values: OngSignup,
+    remember = true,
+    googleCredential?: string,
+    confirmacao?: { codigo: string; ticket: string },
+  ) {
     const payload = await api<AuthPayload>(
       "/auth/register",
       {
@@ -363,7 +371,7 @@ export const repository = {
           name: values.responsible,
           ...(googleCredential
             ? { google_credential: googleCredential }
-            : { email: values.email, password: values.password }),
+            : { email: values.email, password: values.password, ...confirmacao }),
           cnpj: values.cnpj,
           city: values.city,
           state: values.state,
@@ -421,6 +429,14 @@ export const repository = {
   },
 
   /** Etapa 1 do cadastro da ONG: o CNPJ é válido e ainda não está no SETHO? */
+  /** Envia o código de confirmação para o e-mail de quem está se cadastrando. */
+  pedirCodigoCadastro(email: string) {
+    return api<{ ticket: string; mensagem: string }>("/auth/codigo-cadastro", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+  },
+
   checkCnpj(cnpj: string) {
     return api<{ cnpj: string; disponivel: boolean }>("/auth/cnpj-disponivel", {
       method: "POST",

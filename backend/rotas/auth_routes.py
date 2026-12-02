@@ -14,8 +14,9 @@ from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 
 import limite_login
-from email_service import enviar_email
+from email_service import enviar_email, provedores_configurados
 from google_login import google_configurado, verificar_credencial
+from confirmacao_email import confirmacao_ligada, conferir_codigo, filtrar_email, novo_codigo, sugestao
 from sms_service import celular, enviar_codigo_sms, sms_configurado
 from whatsapp_service import enviar_codigo_whatsapp, whatsapp_disponivel
 from validacao import DadoInvalido, cep, cnpj, cpf, nome_pessoa, senha_forte, uf, whatsapp
@@ -57,6 +58,12 @@ def register():
         return jsonify({"error": "E-mail já cadastrado"}), 409
     if google and User.query.filter_by(google_sub=google["sub"]).first():
         return jsonify({"error": "Esta conta Google já está cadastrada. Use Entrar com Google."}), 409
+    if not google:
+        # E-mail temporário ou domínio que não recebe e-mail: recusado. Depois,
+        # a pessoa precisa confirmar o e-mail com o código enviado para ele.
+        filtrar_email(email)
+        if confirmacao_ligada():
+            conferir_codigo(email, data.get("ticket"), data.get("codigo"))
 
     numero_cpf = None
     if data["role"] == "user":
@@ -432,6 +439,7 @@ def _pode_verificar(ip: str) -> bool:
 def limpar_verificacoes() -> None:
     with _trava_verificacoes:
         _verificacoes.clear()
+        _ultimo_codigo.clear()
 
 
 @auth_bp.route("/auth/verificar-cadastro", methods=["POST"])
@@ -448,15 +456,22 @@ def verificar_cadastro():
     if not _pode_verificar(request.remote_addr or "?"):
         return jsonify({"error": "Muitas verificações seguidas. Aguarde alguns minutos."}), 429
 
-    def resposta(valido, disponivel, mensagem):
-        return jsonify({"valido": valido, "disponivel": disponivel, "mensagem": mensagem}), 200
+    def resposta(valido, disponivel, mensagem, dica=None):
+        return jsonify({"valido": valido, "disponivel": disponivel, "mensagem": mensagem, "sugestao": dica}), 200
 
     if campo == "email":
         email = str(valor or "").strip().lower()
         if not email_valido(email):
             return resposta(False, None, "Informe um e-mail válido, como nome@exemplo.com")
+        try:
+            filtrar_email(email)
+        except DadoInvalido as erro:
+            return resposta(False, None, str(erro), sugestao(email))
         if User.query.filter_by(email=email).first():
             return resposta(True, False, "Este e-mail já tem uma conta no SETHO.")
+        dica = sugestao(email)
+        if dica:
+            return resposta(True, True, f"Confira o e-mail: você quis dizer {dica}?", dica)
         return resposta(True, True, "E-mail válido e disponível.")
     try:
         numero = cpf(valor) if campo == "cpf" else cnpj(valor)
@@ -469,6 +484,47 @@ def verificar_cadastro():
     if Organization.query.filter_by(cnpj=numero).first():
         return resposta(True, False, "Este CNPJ já está cadastrado no SETHO.")
     return resposta(True, True, "CNPJ válido e disponível.")
+
+
+INTERVALO_CODIGO_CADASTRO = 60   # segundos entre dois envios para o mesmo e-mail
+_ultimo_codigo: dict[str, float] = {}
+
+
+@auth_bp.route("/auth/codigo-cadastro", methods=["POST"])
+def codigo_cadastro():
+    """Envia um código de 6 dígitos para confirmar o e-mail antes de criar a conta."""
+    email = str((request.get_json(silent=True) or {}).get("email") or "").strip().lower()
+    if not email_valido(email):
+        return jsonify({"error": "Informe um e-mail válido, como nome@exemplo.com"}), 400
+    filtrar_email(email)
+    if User.query.filter_by(email=email).first():
+        return jsonify({"error": "Este e-mail já tem uma conta no SETHO."}), 409
+    if not _pode_verificar(request.remote_addr or "?"):
+        return jsonify({"error": "Muitas tentativas seguidas. Aguarde alguns minutos."}), 429
+    agora = time.time()
+    with _trava_verificacoes:
+        espera = INTERVALO_CODIGO_CADASTRO - (agora - _ultimo_codigo.get(email, 0))
+        if espera > 0:
+            return jsonify({"error": f"Aguarde {int(espera) + 1} segundos para pedir um novo código."}), 429
+        _ultimo_codigo[email] = agora
+    codigo, ticket = novo_codigo(email)
+    minutos = 15
+    texto = (
+        f"Olá!\n\nSeu código para confirmar o e-mail no SETHO é: {codigo}\n\n"
+        f"Ele vale por {minutos} minutos. Se não foi você que pediu, ignore este e-mail."
+    )
+    html = (
+        "<p>Olá!</p><p>Seu código para confirmar o e-mail no SETHO é:</p>"
+        f"<p style='font-size:28px;font-weight:bold;letter-spacing:6px;color:#11553b'>{codigo}</p>"
+        f"<p>Ele vale por {minutos} minutos. Se não foi você que pediu, ignore este e-mail.</p>"
+    )
+    enviado_por = enviar_email(email, "Confirme seu e-mail - SETHO", texto, html)
+    if enviado_por == "terminal" and provedores_configurados():
+        # Havia provedor configurado, mas todos falharam: a pessoa não receberia o código.
+        with _trava_verificacoes:
+            _ultimo_codigo.pop(email, None)
+        return jsonify({"error": "Não conseguimos enviar o código agora. Tente de novo em alguns minutos."}), 503
+    return jsonify({"ticket": ticket, "mensagem": f"Enviamos um código de 6 dígitos para {email}."}), 200
 
 
 @auth_bp.route("/auth/cnpj-disponivel", methods=["POST"])

@@ -72,7 +72,12 @@ import { errorMessage } from "./utilitarios/errors";
 import { api } from "./servicos/api";
 
 /** Resultado da verificação de CPF, CNPJ ou e-mail durante o cadastro. */
-type Checagem = { estado: "ok" | "erro" | "verificando"; texto: string };
+type Checagem = {
+  estado: "ok" | "erro" | "aviso" | "verificando";
+  texto: string;
+  /** E-mail corrigido sugerido ("ana@gmial.com" → "ana@gmail.com"). */
+  sugestao?: string | null;
+};
 const EMAIL_OK = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
 import { Spinner } from "@/components/ui/spinner";
 import { SlowHint } from "./componentes/comum/slow-hint";
@@ -321,12 +326,15 @@ export function Form({
       }
       marcar(f.key, { estado: "verificando", texto: "Verificando…" });
       try {
-        const r = await api<{ valido: boolean; disponivel: boolean | null; mensagem: string }>(
-          "/auth/verificar-cadastro",
-          { method: "POST", body: JSON.stringify({ campo, valor }) },
-        );
+        const r = await api<{
+          valido: boolean;
+          disponivel: boolean | null;
+          mensagem: string;
+          sugestao?: string | null;
+        }>("/auth/verificar-cadastro", { method: "POST", body: JSON.stringify({ campo, valor }) });
         if (ultima.current[f.key] !== valor) return; // a pessoa já mudou o texto
-        marcar(f.key, { estado: r.valido && r.disponivel ? "ok" : "erro", texto: r.mensagem });
+        const estado = !(r.valido && r.disponivel) ? "erro" : r.sugestao ? "aviso" : "ok";
+        marcar(f.key, { estado, texto: r.mensagem, sugestao: r.sugestao });
       } catch {
         if (ultima.current[f.key] === valor) marcar(f.key, null); // sem conexão: a API confere ao enviar
       }
@@ -481,7 +489,9 @@ export function Form({
                       ? " campo-ok"
                       : checagem[f.key]?.estado === "erro"
                         ? " campo-erro"
-                        : "")
+                        : checagem[f.key]?.estado === "aviso"
+                          ? " campo-aviso"
+                          : "")
                   }
                 >
                   <input
@@ -492,7 +502,8 @@ export function Form({
                       DOCUMENTOS[f.type ?? ""] ||
                       semNumeros(f.type) ||
                       f.type === "vagas" ||
-                      f.type === "valor"
+                      f.type === "valor" ||
+                      f.type === "codigo"
                         ? "text"
                         : f.type || "text"
                     }
@@ -516,14 +527,16 @@ export function Form({
                                 ? e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 5)
                                 : f.type === "valor"
                                   ? mascaraReais(e.target.value, DIGITOS_DO_VALOR)
-                                  : e.target.value;
+                                  : f.type === "codigo"
+                                    ? e.target.value.replace(/\D/g, "").slice(0, 6)
+                                    : e.target.value;
                       change(f.key, novo);
                       checar(f, novo);
                     }}
                     inputMode={
                       f.type === "tel"
                         ? "tel"
-                        : DOCUMENTOS[f.type ?? ""] || f.type === "vagas"
+                        : DOCUMENTOS[f.type ?? ""] || f.type === "vagas" || f.type === "codigo"
                           ? "numeric"
                           : f.type === "valor"
                             ? "decimal"
@@ -536,7 +549,9 @@ export function Form({
                           ? "Ex.: 5"
                           : f.type === "valor"
                             ? "R$ 0,00"
-                          : DOCUMENTOS[f.type ?? ""]?.exemplo
+                            : f.type === "codigo"
+                              ? "000000"
+                              : DOCUMENTOS[f.type ?? ""]?.exemplo
                     }
                     autoComplete={
                       f.type === "password"
@@ -551,7 +566,9 @@ export function Form({
                               ? "name"
                               : f.type === "nome-ong"
                                 ? "organization"
-                                : undefined
+                                : f.type === "codigo"
+                                  ? "one-time-code"
+                                  : undefined
                     }
                   />
                   {f.type === "password" && (
@@ -580,12 +597,30 @@ export function Form({
               <small className={"field-check " + checagem[f.key].estado} role="status">
                 {checagem[f.key].estado === "ok" ? (
                   <Check size={14} aria-hidden="true" />
-                ) : checagem[f.key].estado === "erro" ? (
+                ) : checagem[f.key].estado === "erro" || checagem[f.key].estado === "aviso" ? (
                   <CircleX size={14} aria-hidden="true" />
                 ) : (
                   <LoaderCircle size={14} aria-hidden="true" className="girando" />
                 )}
-                {checagem[f.key].texto}
+                <span>
+                  {checagem[f.key].texto}
+                  {checagem[f.key].sugestao && (
+                    <>
+                      {" "}
+                      <button
+                        type="button"
+                        className="usar-sugestao"
+                        onClick={() => {
+                          const corrigido = checagem[f.key].sugestao!;
+                          change(f.key, corrigido);
+                          checar(f, corrigido);
+                        }}
+                      >
+                        Usar {checagem[f.key].sugestao}
+                      </button>
+                    </>
+                  )}
+                </span>
               </small>
             )}
             {newPassword && f.key === "password" && (

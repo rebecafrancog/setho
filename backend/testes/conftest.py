@@ -8,6 +8,8 @@ os.environ["JWT_SECRET_KEY"] = "chave-apenas-para-testes-automatizados-123456"
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["EMAIL_PROVEDORES"] = ""
 os.environ["GOOGLE_CLIENT_ID"] = "id-de-teste.apps.googleusercontent.com"
+os.environ["EMAIL_VERIFICAR_DOMINIO"] = "0"
+os.environ["EMAIL_CONFIRMAR_CADASTRO"] = "0"
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pytest  # noqa: E402
@@ -16,6 +18,7 @@ from app import app as flask_app  # noqa: E402
 from models import db  # noqa: E402
 import seed  # noqa: E402
 import limite_login  # noqa: E402
+import confirmacao_email  # noqa: E402
 from rotas import auth_routes, ia_routes  # noqa: E402
 
 SENHA = "123456"
@@ -27,6 +30,7 @@ def app():
     limite_login.limpar_tudo()
     ia_routes.limpar_limite_cadastro()
     auth_routes.limpar_verificacoes()
+    confirmacao_email.limpar()
     with flask_app.app_context():
         db.drop_all()
         db.create_all()

@@ -1630,3 +1630,24 @@ button[aria-busy="true"] {
         animation: none
     }
 }
+
+/* Cadastro: e-mail com possível erro de digitação (sugestão de correção). */
+.input-wrap.campo-aviso input {
+    border-color: #b7791f;
+    box-shadow: 0 0 0 1px #b7791f
+}
+
+.field-check.aviso {
+    color: #8a5d00
+}
+
+.usar-sugestao {
+    background: none;
+    border: none;
+    padding: 0;
+    color: #11553b;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer
+}
