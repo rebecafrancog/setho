@@ -2,8 +2,8 @@
 /** Ajuda da IA embaixo de um campo de texto da ONG (História, Descrição, Missão, Principais necessidades). */
 import {useState} from 'react';
 import {Check, Sparkles, SpellCheck, X} from 'lucide-react';
-import {repository, type AiResult} from '../../services/repository';
-import {errorMessage} from '../../utils/errors';
+import {repository, type AiResult} from '../../servicos/repository';
+import {errorMessage} from '../../utilitarios/errors';
 
 type Contexto = {nome?: string; causa?: string; cidade?: string; estado?: string};
 

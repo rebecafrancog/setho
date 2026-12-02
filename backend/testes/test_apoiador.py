@@ -2,7 +2,7 @@
 
 from app import apoiador
 from documentos import novo_cpf
-from tests.conftest import auth
+from testes.conftest import auth
 
 
 def _orgs(client):

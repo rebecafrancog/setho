@@ -36,7 +36,7 @@ import {
   DOACAO_MAXIMA,
   mascaraReais,
   valorDoTexto,
-} from "./utils/formatters";
+} from "./utilitarios/formatters";
 import { Form, Choice, field } from "./forms";
 import type {
   Account,
@@ -47,15 +47,15 @@ import type {
   Organization,
   PendingDonation,
   SethoDatabase,
-} from "./models/setho";
-import { donationStatusLabel, isConfirmed } from "./models/setho";
-import { errorMessage } from "./utils/errors";
-import { pixCopiaECola, tipoDaChavePix, erroNaChavePix } from "./utils/pix";
-import { PixQrCode } from "./components/pix/pix-qr-code";
-import { SupporterPage } from "./components/apoio/supporter-page";
-import { AdminPanel } from "./components/admin/admin-panel";
-import type { GoogleSignup, OngSignup } from "./services/repository";
-import { GoogleButton } from "./components/auth/google-button";
+} from "./modelos/setho";
+import { donationStatusLabel, isConfirmed } from "./modelos/setho";
+import { errorMessage } from "./utilitarios/errors";
+import { pixCopiaECola, tipoDaChavePix, erroNaChavePix } from "./utilitarios/pix";
+import { PixQrCode } from "./componentes/pix/pix-qr-code";
+import { SupporterPage } from "./componentes/apoio/supporter-page";
+import { AdminPanel } from "./componentes/admin/admin-panel";
+import type { GoogleSignup, OngSignup } from "./servicos/repository";
+import { GoogleButton } from "./componentes/autenticacao/google-button";
 import { accountHome, allowedAccountRoute } from "./auth";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -73,17 +73,17 @@ import {
   type StatItem,
 } from "./user-ui";
 import { useHashRoute, go } from "./hooks/use-hash-route";
-import { empty, link, title } from "./components/common/page-elements";
-import { AppShell } from "./components/layout/app-shell";
-import { WritingAssistant } from "./components/ai/writing-assistant";
-import { FieldAssistant } from "./components/ai/field-assistant";
-import { PasswordRecovery } from "./components/auth/password-recovery";
+import { empty, link, title } from "./componentes/comum/page-elements";
+import { AppShell } from "./componentes/estrutura/app-shell";
+import { WritingAssistant } from "./componentes/ia/writing-assistant";
+import { FieldAssistant } from "./componentes/ia/field-assistant";
+import { PasswordRecovery } from "./componentes/autenticacao/password-recovery";
 import {
   ESTADOS,
   buscarCidades,
   formatarTelefone,
   linkWhatsApp,
-} from "./utils/brasil";
+} from "./utilitarios/brasil";
 /** Ícone, texto e rota: itens de menus e atalhos. */
 type IconLink = [Icon: LucideIcon, text: string, route: string];
 type ItemType = "needs" | "projects" | "opportunities";

@@ -7,10 +7,10 @@ import {
   repository,
   type AdminAccount,
   type SupporterRequestInfo,
-} from "../../services/repository";
-import { errorMessage } from "../../utils/errors";
+} from "../../servicos/repository";
+import { errorMessage } from "../../utilitarios/errors";
 import { SupporterBadge } from "../../user-ui";
-import { empty, title } from "../common/page-elements";
+import { empty, title } from "../comum/page-elements";
 
 const tipo = (role: string) => (role === "ong" ? "ONG" : "Voluntário");
 

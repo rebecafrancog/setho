@@ -1,4 +1,4 @@
-import type { AccountRole } from "./models/setho";
+import type { AccountRole } from "./modelos/setho";
 
 export const accountHome = (role: AccountRole) =>
   role === "ong" ? "painel" : "inicio";

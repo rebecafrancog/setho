@@ -2,7 +2,7 @@
 
 from documentos import novo_cpf
 from models import Donation, Organization, Registration, User
-from tests.conftest import auth
+from testes.conftest import auth
 
 SENHA = "123456"
 

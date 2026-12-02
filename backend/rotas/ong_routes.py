@@ -15,8 +15,8 @@ from models import (
     add_notification,
     db,
 )
-from routes.doacao_routes import confirmar_doacao
-from routes.ong import ong_bp
+from rotas.doacao_routes import confirmar_doacao
+from rotas.ong import ong_bp
 from validacao import meta, prazo_opcional
 
 

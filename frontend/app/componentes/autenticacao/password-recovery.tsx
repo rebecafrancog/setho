@@ -5,8 +5,8 @@ import {MailCheck, MessageCircle, Smartphone} from 'lucide-react';
 import {toast} from 'sonner';
 import {Form, field} from '../../forms';
 import {go} from '../../hooks/use-hash-route';
-import {repository, type RecoveryChannel} from '../../services/repository';
-import {errorMessage} from '../../utils/errors';
+import {repository, type RecoveryChannel} from '../../servicos/repository';
+import {errorMessage} from '../../utilitarios/errors';
 
 type Canal = RecoveryChannel;
 

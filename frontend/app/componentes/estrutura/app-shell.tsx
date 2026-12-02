@@ -5,10 +5,10 @@ import {ArrowLeft, Bell, Building2, ChevronRight, ClipboardList, HandHeart, Hear
 import {Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger} from '@/components/ui/sheet';
 import {Toaster} from '@/components/ui/sonner';
 import {accountHome} from '../../auth';
-import type {Account, Notification} from '../../models/setho';
+import type {Account, Notification} from '../../modelos/setho';
 import type {LucideIcon} from 'lucide-react';
 import {Spinner} from '@/components/ui/spinner';
-import {SlowHint} from '../common/slow-hint';
+import {SlowHint} from '../comum/slow-hint';
 
 interface AppShellProps {
   user: Account | null;

@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.documentos import novo_cnpj
+from testes.documentos import novo_cnpj
 from validacao import DadoInvalido, nome_organizacao
 
 

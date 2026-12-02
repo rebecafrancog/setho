@@ -1,5 +1,5 @@
-import type {SethoDatabase} from './models/setho';
-import {repository} from './services/repository';
+import type {SethoDatabase} from './modelos/setho';
+import {repository} from './servicos/repository';
 
 export const categories = ['Educação', 'Crianças', 'Idosos', 'Animais', 'Saúde', 'Meio ambiente', 'Assistência social', 'Outras'];
 

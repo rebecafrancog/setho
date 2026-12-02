@@ -11,14 +11,14 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { donationStatusLabel } from "./models/setho";
+import { donationStatusLabel } from "./modelos/setho";
 import type {
   Donation,
   Notification,
   Opportunity,
   Organization,
   Registration,
-} from "./models/setho";
+} from "./modelos/setho";
 export const donationCode = "SETHO-DEMONSTRACAO-SEM-VALOR-DE-PAGAMENTO";
 export const cityOf = (org: Pick<Organization, "city" | "state">) =>
   org.city + (org.state ? "/" + org.state : "");

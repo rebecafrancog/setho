@@ -16,7 +16,7 @@ from app import app as flask_app  # noqa: E402
 from models import db  # noqa: E402
 import seed  # noqa: E402
 import limite_login  # noqa: E402
-from routes import ia_routes  # noqa: E402
+from rotas import ia_routes  # noqa: E402
 
 SENHA = "123456"
 

@@ -19,7 +19,7 @@ import {
   formatarTelefone,
   soDigitos,
   type EnderecoCep,
-} from "./utils/brasil";
+} from "./utilitarios/brasil";
 
 /** Campos de documento: máscara enquanto digita e conferência dos dígitos antes de enviar. */
 const DOCUMENTOS: Record<
@@ -65,12 +65,12 @@ const nomeOngValido = (v: string) =>
 const semNumeros = (tipo?: string) => tipo === "nome" || tipo === "nome-ong";
 /** Quantidade de vagas (campo do tipo 'vagas'): só números inteiros, o mesmo limite da API. */
 const VAGAS_MAXIMAS = 10000;
-import { mascaraReais, reaisParaMascara, valorDoTexto } from "./utils/formatters";
+import { mascaraReais, reaisParaMascara, valorDoTexto } from "./utilitarios/formatters";
 /** Valor em reais (campo do tipo 'valor', ex.: meta de uma necessidade): só números e vírgula. */
 const DIGITOS_DO_VALOR = 11; // até R$ 999.999.999,99
-import { errorMessage } from "./utils/errors";
+import { errorMessage } from "./utilitarios/errors";
 import { Spinner } from "@/components/ui/spinner";
-import { SlowHint } from "./components/common/slow-hint";
+import { SlowHint } from "./componentes/comum/slow-hint";
 
 /** Opção de uma lista de escolha: texto simples ou valor + rótulo. */
 export type ChoiceOption<T extends string = string> =

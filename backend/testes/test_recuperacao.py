@@ -7,8 +7,8 @@ import pytest
 
 import email_service
 from models import PasswordResetToken, db
-from routes import auth_routes
-from tests.conftest import auth
+from rotas import auth_routes
+from testes.conftest import auth
 
 EMAIL = "usuario@setho.com"
 

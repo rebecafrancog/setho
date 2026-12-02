@@ -9,6 +9,6 @@ __pycache__/
 instance/
 *.db
 
-tests/
+testes/
 pytest.ini
 requirements-dev.txt

@@ -4,7 +4,7 @@ import pytest
 
 import google_login
 from models import User, db
-from tests.conftest import auth
+from testes.conftest import auth
 
 CLIENT_ID = "id-de-teste.apps.googleusercontent.com"
 

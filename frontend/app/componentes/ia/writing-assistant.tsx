@@ -4,8 +4,8 @@ import {useEffect, useState} from 'react';
 import {Copy, Sparkles, Lightbulb, Check} from 'lucide-react';
 import {toast} from 'sonner';
 import {Choice} from '../../forms';
-import {errorMessage} from '../../utils/errors';
-import {repository, type AiChannel, type AiResult, type AiTask, type AiTone} from '../../services/repository';
+import {errorMessage} from '../../utilitarios/errors';
+import {repository, type AiChannel, type AiResult, type AiTask, type AiTone} from '../../servicos/repository';
 
 const tasks: {value: AiTask; label: string}[] = [
   {value: 'divulgar', label: 'Criar divulgação'},

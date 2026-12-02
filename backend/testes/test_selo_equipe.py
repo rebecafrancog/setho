@@ -5,7 +5,7 @@ import pytest
 from app import admin
 from documentos import novo_cpf
 from models import User, db
-from tests.conftest import auth
+from testes.conftest import auth
 
 
 @pytest.fixture()

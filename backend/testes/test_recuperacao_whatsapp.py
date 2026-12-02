@@ -8,7 +8,7 @@ import pytest
 
 import whatsapp_service
 from models import User, db
-from routes import auth_routes
+from rotas import auth_routes
 
 EMAIL = "usuario@setho.com"
 CONFIGURACOES = (

@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Spinner } from "@/components/ui/spinner";
-import { errorMessage } from "../../utils/errors";
+import { errorMessage } from "../../utilitarios/errors";
 
 const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "";
 

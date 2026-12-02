@@ -3,7 +3,7 @@
 import pytest
 
 import ia_service
-from routes.ia_routes import LIMITE_PERFIL
+from rotas.ia_routes import LIMITE_PERFIL
 
 ROTA = "/api/ong/ia/campo"
 PEDIDO = {

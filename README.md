@@ -57,7 +57,7 @@ O frontend conversa com o backend e, para o CEP, com o ViaCEP (API pública, sem
 | Banco de dados | PostgreSQL no Supabase (SQLite em memória nos testes e na demonstração) | [`backend/migrations/`](backend/migrations/) |
 | IA | Gemini (`gemini-3.5-flash-lite`) via SDK `google-genai` | [`backend/ia_service.py`](backend/ia_service.py) |
 | E-mail | Gmail (SMTP) e Brevo (API) | [`backend/email_service.py`](backend/email_service.py) |
-| Testes | pytest (219 testes) | [`backend/tests/`](backend/tests/) |
+| Testes | pytest (mais de 290 testes) | [`backend/testes/`](backend/testes/) |
 
 ## Inteligência Artificial
 
@@ -249,16 +249,16 @@ setho_project/
 │   ├── exclusao.py          # exclusão de conta: apaga (voluntário) ou anonimiza (ONG)
 │   ├── twilio_api.py        # conversa com a API de mensagens da Twilio (SMS e WhatsApp)
 │   ├── seed.py              # dados de demonstração
-│   ├── routes/              # rotas da API, uma área por arquivo
+│   ├── rotas/               # rotas da API, uma área por arquivo
 │   ├── migrations/          # versões da estrutura do banco
-│   └── tests/               # testes automatizados
+│   └── testes/              # testes automatizados
 └── frontend/
     └── app/
         ├── page.tsx         # telas e navegação
-        ├── services/        # api.ts (chamadas HTTP) e repository.ts (ações)
-        ├── components/      # layout, assistente de IA (painel e cadastro), recuperação de senha
-        ├── models/          # tipos TypeScript dos dados
-        └── utils/           # formatação, estados do Brasil, CEP e WhatsApp
+        ├── servicos/        # api.ts (chamadas HTTP) e repository.ts (ações)
+        ├── componentes/     # estrutura, assistente de IA, autenticação, apoio, Pix e equipe
+        ├── modelos/         # tipos TypeScript dos dados
+        └── utilitarios/     # formatação, estados do Brasil, CEP e WhatsApp
 ```
 
 ## Limitações e próximos passos

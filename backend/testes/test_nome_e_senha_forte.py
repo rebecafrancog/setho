@@ -2,7 +2,7 @@
 
 import pytest
 
-from tests.conftest import auth
+from testes.conftest import auth
 from validacao import DadoInvalido, nome_pessoa, senha_forte
 
 CADASTRO = {

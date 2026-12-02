@@ -9,7 +9,7 @@ import type {
   Organization,
   Registration,
   SethoDatabase,
-} from "../models/setho";
+} from "../modelos/setho";
 import { api, clearToken, getToken, replaceToken, setToken, sid } from "./api";
 
 type ApiId = string | number;

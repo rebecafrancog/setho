@@ -13,15 +13,15 @@ from authz import token_revogado
 from config import JWT_SECRET_KEY, confiar_no_proxy, database_uri, engine_options, origens_cors
 from models import Organization, User, db
 from validacao import DadoInvalido
-from routes.auth_routes import auth_bp
-from routes.doacao_routes import donation_bp
-from routes.feed import feed_bp
-from routes.ia_routes import ia_bp
-from routes.ong import ong_bp
-from routes import ong_routes  
-from routes.projeto_routes import project_bp
-from routes.volunteer import volunteer_bp
-from routes.apoio_routes import apoio_bp
+from rotas.auth_routes import auth_bp
+from rotas.doacao_routes import donation_bp
+from rotas.feed import feed_bp
+from rotas.ia_routes import ia_bp
+from rotas.ong import ong_bp
+from rotas import ong_routes  
+from rotas.projeto_routes import project_bp
+from rotas.volunteer import volunteer_bp
+from rotas.apoio_routes import apoio_bp
 
 app = Flask(__name__)
 if confiar_no_proxy():
