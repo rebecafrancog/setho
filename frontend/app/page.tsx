@@ -34,12 +34,13 @@ import {
   money,
   date,
   DOACAO_MAXIMA,
-  textoDeValor,
+  mascaraReais,
   valorDoTexto,
 } from "./utils/formatters";
 import { Form, Choice, field } from "./forms";
 import type {
   Account,
+  AccountRole,
   Donation,
   FundingItem,
   Opportunity,
@@ -273,15 +274,25 @@ export default function App() {
     sessionStorage.removeItem("setho-return");
     go(accountHome(account.role));
   };
-  const enterWithGoogle = async (credential: string) => {
+  // Entrou pelo login de um perfil com uma conta do outro: entra mesmo assim e avisa.
+  const avisarPerfilDiferente = (account: Account, perfil?: AccountRole) => {
+    if (perfil && account.role !== perfil)
+      toast.info(
+        account.role === "ong"
+          ? "Esta é uma conta de ONG: você entrou no painel da organização."
+          : "Esta é uma conta de voluntário: você entrou na área de voluntário.",
+      );
+  };
+  const enterWithGoogle = async (credential: string, perfil?: AccountRole) => {
     const result = await repository.loginGoogle(credential, remember);
     if ("account" in result) {
       setGoogleSignup(null);
+      avisarPerfilDiferente(result.account, perfil);
       await finishLogin(result.account);
       return;
     }
     setGoogleSignup(result.signup);
-    go("cadastro");
+    go(perfil === "ong" ? "cadastro-ong" : "cadastro");
   };
   const deleteMyAccount = async (password: string, googleCredential?: string) => {
     if (
@@ -628,8 +639,36 @@ export default function App() {
             alt="Voluntários plantando uma muda em comunidade"
           />
           <div className="welcome-actions">
-            {link(user ? "ongs" : "entrar", "Quero ajudar")}
-            {link(user ? "tenho-ong" : "entrar", "Tenho uma ONG", "secondary")}
+            {user ? (
+              <>
+                {link("ongs", "Quero ajudar")}
+                {link("tenho-ong", "Tenho uma ONG", "secondary")}
+              </>
+            ) : (
+              <>
+                <p className="login-choices-title">Como você quer entrar?</p>
+                <div className="login-choices">
+                  <a className="login-choice" href="#/entrar/voluntario">
+                    <HandHeart aria-hidden="true" />
+                    <span>
+                      <b>Sou voluntário</b>
+                      <small>Doar e participar de ações</small>
+                    </span>
+                  </a>
+                  <a className="login-choice" href="#/entrar/ong">
+                    <Building2 aria-hidden="true" />
+                    <span>
+                      <b>Sou uma ONG</b>
+                      <small>Publicar vagas e receber doações</small>
+                    </span>
+                  </a>
+                </div>
+                <p className="login-choices-signup">
+                  Ainda não tem conta? <a href="#/cadastro">Criar conta de voluntário</a> ·{" "}
+                  <a href="#/cadastro-ong">Cadastrar minha ONG</a>
+                </p>
+              </>
+            )}
           </div>
         </section>
         <section className="about-setho">
@@ -861,7 +900,7 @@ export default function App() {
               placeholder="R$ 0,00"
               value={customAmount}
               onChange={(e) => {
-                const texto = textoDeValor(e.target.value);
+                const texto = mascaraReais(e.target.value);
                 setCustomAmount(texto);
                 setAmount(texto ? String(valorDoTexto(texto)) : "");
               }}
@@ -1222,10 +1261,25 @@ export default function App() {
       </div>
     );
   } else if (page === "entrar") {
+    // #/entrar/voluntario e #/entrar/ong: login de cada perfil; #/entrar: geral.
+    const perfil: AccountRole | undefined =
+      id === "ong" ? "ong" : id === "voluntario" ? "user" : undefined;
     body = (
       <>
         <img className="auth-logo" src="/setho.jpeg" alt="SETHO" />
-        {title("Entrar na sua conta")}
+        <nav className="login-tabs" aria-label="Tipo de conta">
+          <a href="#/entrar/voluntario" aria-current={perfil === "user" ? "page" : undefined}>
+            <HandHeart size={16} aria-hidden="true" /> Voluntário
+          </a>
+          <a href="#/entrar/ong" aria-current={perfil === "ong" ? "page" : undefined}>
+            <Building2 size={16} aria-hidden="true" /> ONG
+          </a>
+        </nav>
+        {perfil === "ong"
+          ? title("Entrar como ONG", "Acesse o painel da sua organização.")
+          : perfil === "user"
+            ? title("Entrar como voluntário", "Acompanhe suas doações e inscrições.")
+            : title("Entrar na sua conta")}
         <Form
           key={route}
           submit="Entrar"
@@ -1252,42 +1306,53 @@ export default function App() {
               v.password,
               remember,
             );
+            avisarPerfilDiferente(account, perfil);
             await finishLogin(account);
           }}
         />
         <div className="or-divider">
           <span>ou</span>
         </div>
-        <GoogleButton onCredential={enterWithGoogle} />
-        {link("cadastro", "Criar conta", "secondary")}
-        {link("cadastro-ong", "Cadastrar minha ONG", "text-link")}
+        <GoogleButton onCredential={(credential) => enterWithGoogle(credential, perfil)} />
+        {perfil === "ong" ? (
+          link("cadastro-ong", "Cadastrar minha ONG", "secondary")
+        ) : perfil === "user" ? (
+          link("cadastro", "Criar conta de voluntário", "secondary")
+        ) : (
+          <>
+            {link("cadastro", "Criar conta", "secondary")}
+            {link("cadastro-ong", "Cadastrar minha ONG", "text-link")}
+          </>
+        )}
         <details className="demo-access">
           <summary>Conhecer com uma conta de demonstração</summary>
           <p>
-            Usuário: usuario@setho.com
-            <br />
-            ONG: ong@setho.com
-            <br />
+            {perfil !== "ong" && <>Voluntário: usuario@setho.com<br /></>}
+            {perfil !== "user" && <>ONG: ong@setho.com<br /></>}
             Senha: 123456
           </p>
-          <button
-            className="secondary"
-            disabled={!!demoBusy}
-            aria-busy={demoBusy === "user"}
-            onClick={() => demo("user")}
-          >
-            {demoBusy === "user" && <Spinner aria-hidden="true" />}
-            {demoBusy === "user" ? "Entrando…" : "Explorar como usuário"}
-          </button>
-          <button
-            className="secondary"
-            disabled={!!demoBusy}
-            aria-busy={demoBusy === "ong"}
-            onClick={() => demo("ong")}
-          >
-            {demoBusy === "ong" && <Spinner aria-hidden="true" />}
-            {demoBusy === "ong" ? "Entrando…" : "Explorar como ONG"}
-          </button>
+          {perfil !== "ong" && (
+            <button
+              className="secondary"
+              disabled={!!demoBusy}
+              aria-busy={demoBusy === "user"}
+              onClick={() => demo("user")}
+            >
+              {demoBusy === "user" && <Spinner aria-hidden="true" />}
+              {demoBusy === "user" ? "Entrando…" : "Explorar como voluntário"}
+            </button>
+          )}
+          {perfil !== "user" && (
+            <button
+              className="secondary"
+              disabled={!!demoBusy}
+              aria-busy={demoBusy === "ong"}
+              onClick={() => demo("ong")}
+            >
+              {demoBusy === "ong" && <Spinner aria-hidden="true" />}
+              {demoBusy === "ong" ? "Entrando…" : "Explorar como ONG"}
+            </button>
+          )}
           {demoBusy && <SlowHint />}
         </details>
       </>
@@ -2269,7 +2334,7 @@ export default function App() {
           field("endDate", "Data de término (estimada)", "date"),
           field("time", "Horário", "time"),
           field("location", "Local"),
-          field("slots", "Quantidade de vagas", "number"),
+          field("slots", "Quantidade de vagas", "vagas"),
           field("requirements", "Requisitos", "textarea"),
         ]
       : [
@@ -2281,7 +2346,7 @@ export default function App() {
                 field("audience", "Público beneficiado"),
               ]
             : [{ key: "category", label: "Categoria", options: categories }]),
-          field("goal", "Valor necessário (R$)", "number"),
+          field("goal", "Valor necessário (R$)", "valor"),
           field("image", "Imagem", "file", true),
           field("deadline", "Prazo", "date"),
         ];
@@ -2305,6 +2370,18 @@ export default function App() {
             key={route}
             initial={record || {}}
             fields={fields}
+            below={
+              vol
+                ? (f, valor, alterar) =>
+                    f.key === "description" || f.key === "requirements" ? (
+                      <FieldAssistant
+                        campo={f.key === "description" ? "vagaDescricao" : "vagaRequisitos"}
+                        texto={valor}
+                        onUse={alterar}
+                      />
+                    ) : null
+                : undefined
+            }
             submit={
               editing
                 ? "Salvar alterações"

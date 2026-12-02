@@ -131,6 +131,8 @@ CAMPOS_CADASTRO = {
     "description": "Campo 'Descrição' do perfil da ONG: 2 a 3 frases dizendo o que a ONG faz, para quem e onde. É o primeiro texto que doadores leem.",
     "mission": "Campo 'Missão' da ONG: uma única frase, de até 30 palavras, começando por um verbo no infinitivo (ex.: 'Garantir...', 'Promover...').",
     "mainNeeds": "Campo 'Principais necessidades' da ONG: lista curta, um item por linha começando com '- ', do que a ONG mais precisa (doações, voluntários, materiais).",
+    "vagaDescricao": "Campo 'Descrição' de uma vaga de voluntariado: 2 a 4 frases dizendo o que a pessoa voluntária vai fazer, com quem e qual o impacto da ação. Não invente datas, horários, locais nem quantidade de vagas.",
+    "vagaRequisitos": "Campo 'Requisitos' de uma vaga de voluntariado: lista curta, um item por linha começando com '- ', do que a pessoa voluntária precisa ter ou saber (idade mínima, habilidades, disponibilidade). Não invente exigências que não estejam no texto.",
 }
 TAREFAS_CADASTRO = {
     "melhorar": (

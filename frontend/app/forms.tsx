@@ -63,6 +63,11 @@ const nomeValido = (v: string) =>
 const nomeOngValido = (v: string) =>
   !/\p{N}/u.test(v) && (v.match(/\p{L}/gu) ?? []).length >= 2;
 const semNumeros = (tipo?: string) => tipo === "nome" || tipo === "nome-ong";
+/** Quantidade de vagas (campo do tipo 'vagas'): só números inteiros, o mesmo limite da API. */
+const VAGAS_MAXIMAS = 10000;
+import { mascaraReais, reaisParaMascara, valorDoTexto } from "./utils/formatters";
+/** Valor em reais (campo do tipo 'valor', ex.: meta de uma necessidade): só números e vírgula. */
+const DIGITOS_DO_VALOR = 11; // até R$ 999.999.999,99
 import { errorMessage } from "./utils/errors";
 import { Spinner } from "@/components/ui/spinner";
 import { SlowHint } from "./components/common/slow-hint";
@@ -255,6 +260,8 @@ export function Form({
           start[f.key] = formatarTelefone(start[f.key]);
         if (f.type === "cep" && start[f.key])
           start[f.key] = formatarCep(start[f.key]);
+        if (f.type === "valor" && start[f.key] != null && start[f.key] !== "")
+          start[f.key] = reaisParaMascara(start[f.key], DIGITOS_DO_VALOR);
         const documento = DOCUMENTOS[f.type ?? ""];
         if (documento && start[f.key])
           start[f.key] = documento.formatar(start[f.key]);
@@ -295,6 +302,13 @@ export function Form({
             setError(documento.erro);
             return;
           }
+          if (
+            f.type === "vagas" &&
+            (!/^\d+$/.test(valor) || Number(valor) < 1 || Number(valor) > VAGAS_MAXIMAS)
+          ) {
+            setError(`${f.label}: informe um número inteiro de 1 a ${VAGAS_MAXIMAS.toLocaleString("pt-BR")}.`);
+            return;
+          }
           if (f.type === "nome-ong" && valor && !nomeOngValido(valor)) {
             setError(`${f.label}: não use números e informe pelo menos 2 letras.`);
             return;
@@ -305,6 +319,15 @@ export function Form({
             );
             return;
           }
+        }
+        for (const f of fields) {
+          if (f.type !== "valor") continue;
+          const valor = valorDoTexto(submitted[f.key] ?? "");
+          if (!(valor > 0)) {
+            setError(`${f.label}: informe um valor maior que zero.`);
+            return;
+          }
+          submitted[f.key] = String(valor); // a API recebe com ponto: "1500.5"
         }
         if (newPassword && submitted.password !== undefined) {
           const falta = REGRAS_SENHA.filter((r) => !r.ok(submitted.password));
@@ -391,7 +414,9 @@ export function Form({
                     type={
                       (f.type === "password" && visible[f.key]) ||
                       DOCUMENTOS[f.type ?? ""] ||
-                      semNumeros(f.type)
+                      semNumeros(f.type) ||
+                      f.type === "vagas" ||
+                      f.type === "valor"
                         ? "text"
                         : f.type || "text"
                     }
@@ -412,20 +437,30 @@ export function Form({
                             ? DOCUMENTOS[f.type ?? ""].formatar(e.target.value)
                             : semNumeros(f.type)
                               ? e.target.value.replace(/\p{N}/gu, "")
-                              : e.target.value,
+                              : f.type === "vagas"
+                                ? e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 5)
+                                : f.type === "valor"
+                                  ? mascaraReais(e.target.value, DIGITOS_DO_VALOR)
+                                  : e.target.value,
                       )
                     }
                     inputMode={
                       f.type === "tel"
                         ? "tel"
-                        : DOCUMENTOS[f.type ?? ""]
+                        : DOCUMENTOS[f.type ?? ""] || f.type === "vagas"
                           ? "numeric"
-                          : undefined
+                          : f.type === "valor"
+                            ? "decimal"
+                            : undefined
                     }
                     placeholder={
                       f.type === "tel"
                         ? "(00) 00000-0000"
-                        : DOCUMENTOS[f.type ?? ""]?.exemplo
+                        : f.type === "vagas"
+                          ? "Ex.: 5"
+                          : f.type === "valor"
+                            ? "R$ 0,00"
+                          : DOCUMENTOS[f.type ?? ""]?.exemplo
                     }
                     autoComplete={
                       f.type === "password"
