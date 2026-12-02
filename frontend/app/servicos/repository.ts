@@ -431,7 +431,8 @@ export const repository = {
   /** Etapa 1 do cadastro da ONG: o CNPJ é válido e ainda não está no SETHO? */
   /** Envia o código de confirmação para o e-mail de quem está se cadastrando. */
   pedirCodigoCadastro(email: string) {
-    return api<{ ticket: string; mensagem: string }>("/auth/codigo-cadastro", {
+    // dispensado: a confirmação está desligada no servidor; cria a conta direto.
+    return api<{ ticket: string | null; mensagem: string; dispensado?: boolean }>("/auth/codigo-cadastro", {
       method: "POST",
       body: JSON.stringify({ email }),
     });

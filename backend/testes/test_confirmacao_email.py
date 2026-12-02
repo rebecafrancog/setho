@@ -107,3 +107,14 @@ def test_reenviar_codigo_tem_intervalo(client, filtros, codigos):
     assert pedir_codigo(client, "nova@exemplo.com").status_code == 200
     r = pedir_codigo(client, "nova@exemplo.com")
     assert r.status_code == 429 and "Aguarde" in r.get_json()["error"]
+
+
+def test_confirmacao_desligada_dispensa_codigo(client, filtros, codigos, monkeypatch):
+    """Com EMAIL_CONFIRMAR_CADASTRO=0 nenhum e-mail sai e a conta é criada direto."""
+    monkeypatch.setenv("EMAIL_CONFIRMAR_CADASTRO", "0")
+    r = pedir_codigo(client, "nova@exemplo.com")
+    assert r.status_code == 200
+    assert r.get_json()["dispensado"] is True and r.get_json()["ticket"] is None
+    assert codigos == []
+    r = client.post("/auth/register", json={**CADASTRO, "email": "nova@exemplo.com", "cpf": novo_cpf()})
+    assert r.status_code == 201, r.get_json()

@@ -1404,32 +1404,35 @@ export default function App() {
           ]}
           initial={rascunhoCadastro}
           onSubmit={async (v) => {
-            // Antes de criar a conta, confirma o e-mail com um código.
-            const { ticket } = await repository.pedirCodigoCadastro(v.email);
+            const criarConta = async (codigo?: string, ticketAtual?: string) => {
+              const account = await repository.registerUser(
+                {
+                  name: v.name,
+                  email: v.email,
+                  password: v.password,
+                  city: v.city,
+                  state: v.state,
+                  cep: v.cep,
+                  phone: v.phone,
+                  cpf: v.cpf,
+                  codigo,
+                  ticket: ticketAtual,
+                },
+                remember,
+              );
+              setConfirmacaoEmail(null);
+              setRascunhoCadastro({});
+              await finishLogin(account);
+            };
+            // Antes de criar a conta, confirma o e-mail com um código
+            // (a não ser que a confirmação esteja desligada no servidor).
+            const pedido = await repository.pedirCodigoCadastro(v.email);
+            if (pedido.dispensado) return criarConta();
             setRascunhoCadastro({ ...v, confirm: v.password });
             setConfirmacaoEmail({
               email: v.email.trim().toLowerCase(),
-              ticket,
-              concluir: async (codigo, ticketAtual) => {
-                const account = await repository.registerUser(
-                  {
-                    name: v.name,
-                    email: v.email,
-                    password: v.password,
-                    city: v.city,
-                    state: v.state,
-                    cep: v.cep,
-                    phone: v.phone,
-                    cpf: v.cpf,
-                    codigo,
-                    ticket: ticketAtual,
-                  },
-                  remember,
-                );
-                setConfirmacaoEmail(null);
-                setRascunhoCadastro({});
-                await finishLogin(account);
-              },
+              ticket: pedido.ticket!,
+              concluir: criarConta,
             });
           }}
         />
@@ -1612,10 +1615,11 @@ export default function App() {
             // Pelo Google o e-mail já é confirmado; senão, pede o código.
             if (googleSignup) return concluirOng();
             const email = String(next.email ?? "");
-            const { ticket } = await repository.pedirCodigoCadastro(email);
+            const pedido = await repository.pedirCodigoCadastro(email);
+            if (pedido.dispensado) return concluirOng();
             setConfirmacaoEmail({
               email: email.trim().toLowerCase(),
-              ticket,
+              ticket: pedido.ticket!,
               concluir: (codigo, ticketAtual) => concluirOng({ codigo, ticket: ticketAtual }),
             });
           }}

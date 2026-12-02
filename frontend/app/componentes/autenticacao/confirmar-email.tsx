@@ -63,7 +63,7 @@ export function ConfirmarEmail({
           setReenviando(true);
           try {
             const r = await repository.pedirCodigoCadastro(pendente.email);
-            setTicket(r.ticket);
+            if (r.ticket) setTicket(r.ticket);
             setEspera(ESPERA_REENVIO);
             toast.success("Enviamos um novo código.");
           } catch (e) {

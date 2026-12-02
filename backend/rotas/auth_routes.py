@@ -499,6 +499,10 @@ def codigo_cadastro():
     filtrar_email(email)
     if User.query.filter_by(email=email).first():
         return jsonify({"error": "Este e-mail já tem uma conta no SETHO."}), 409
+    if not confirmacao_ligada():
+        # Confirmação desligada (EMAIL_CONFIRMAR_CADASTRO=0): nenhum e-mail é
+        # enviado e o site cria a conta direto.
+        return jsonify({"ticket": None, "dispensado": True, "mensagem": "Confirmação de e-mail dispensada."}), 200
     if not _pode_verificar(request.remote_addr or "?"):
         return jsonify({"error": "Muitas tentativas seguidas. Aguarde alguns minutos."}), 429
     agora = time.time()
